@@ -203,17 +203,17 @@
           <tbody>
             <tr>
               <td><strong>Owner</strong><br><span class="pill blue">Property Admin</span></td>
-              <td>Completes first-time Property Setup with the developer (sets boarding house name, room codes, shared areas, and Owner email/password).</td>
-              <td><strong>Read-Only</strong> monitoring dashboard (KPIs, overdue commitments, histories). Cannot edit/schedule tickets.</td>
+              <td>Signs in with default setup credentials (<span class="code">admin</span> / <span class="code">admin</span>), configures rooms &amp; shared areas, and creates the permanent Owner Admin account (with Retype Password &amp; confirmation).</td>
+              <td><strong>Read-Only</strong> maintenance statistics &amp; complaint records, plus a dedicated <strong>Property Configuration</strong> tab (rooms, shared areas, and separate Caretaker designation).</td>
             </tr>
             <tr>
               <td><strong>Caretaker</strong><br><span class="pill clay">Operational Admin</span></td>
-              <td>Receives a one-time <strong>Caretaker Activation Code</strong> (<span class="code">CT-XXXX</span>) from the Owner, creates a password, and signs in.</td>
-              <td>Full operational write access: Tenants & Rooms, room invite codes, external report intake, repair scheduling, status updates, archive.</td>
+              <td>Designated separately by the Owner in Property Configuration; redeems the Caretaker Activation Code (<span class="code">CT-XXXX</span>) to set their password.</td>
+              <td>Full operational write access: Room-first <strong>Rooms &amp; Tenants</strong> directory (pre-generated room codes &amp; printable QR slips, Occupied/Unoccupied status), complaint triage, repair scheduling, and archiving.</td>
             </tr>
             <tr>
               <td><strong>Tenant</strong><br><span class="pill sage">Primary User</span></td>
-              <td>Scans printed QR / opens dorm URL → clicks <strong>Join with Room Code</strong> → enters Caretaker's one-time code (<span class="code">DC-204-XXXX</span>) + email & password.</td>
+              <td>Scans room's printed QR slip (or taps <strong>Join with Room Code</strong>) → enters Room Code, <strong>Full Name</strong>, <strong>Email</strong>, <strong>Password</strong>, and <strong>Retype Password</strong>.</td>
               <td>Private access to own complaints only: submit report, acknowledge proposed repair availability, message caretaker, verify/reopen repairs.</td>
             </tr>
           </tbody>
@@ -259,36 +259,36 @@
           <li class="step">
             <div class="step-num">1</div>
             <div>
-              <h3>Developer Deploys DormCare (Online or Local LAN)</h3>
-              <p>Developer launches the fresh instance. Because no property exists yet, opening the URL automatically shows the <strong>First-Time Property Setup</strong> screen.</p>
+              <h3>Developer Deploys DormCare &amp; Owner Signs In with Default Setup Account</h3>
+              <p>On a fresh installation, the Login screen hides public setup links and requires signing in with the default setup account (<span class="code">admin</span> / <span class="code">admin</span>) to launch the First-Time Setup screen.</p>
             </div>
           </li>
           <li class="step">
             <div class="step-num">2</div>
             <div>
-              <h3>Owner Enters Boarding House Details & Room Codes</h3>
-              <p>Owner (<em>Elena Villanueva</em>) enters <strong>Mabuhay House</strong>, address (<em>Tibanga, Iligan City</em>), the exact physical room codes used in the dorm (<span class="code">101, 102, 108, 204, 302</span>), and shared areas (<span class="code">Shared kitchen, Shared hallway, Shared laundry area</span>).</p>
+              <h3>Owner Configures Boarding House, Rooms List &amp; Shared Areas List</h3>
+              <p>Owner enters <strong>Mabuhay House</strong> and address, then uses interactive lists to add, rename, or remove <strong>Rooms</strong> (e.g., <span class="code">101</span>, <span class="code">102</span>, <span class="code">204</span>, <span class="code">302</span>) and <strong>Shared Areas</strong>. Every room automatically gets its own invite code immediately.</p>
             </div>
           </li>
           <li class="step">
             <div class="step-num">3</div>
             <div>
-              <h3>Owner Designates the Caretaker</h3>
-              <p>Owner enters Caretaker <em>Jo Santos</em>'s name and email and saves. DormCare locks first-time setup and generates a one-time <strong>Caretaker Activation Code</strong> (e.g., <span class="code">CT-MAB7</span>).</p>
+              <h3>Owner Creates Official Admin Account (Retype Password &amp; Final Confirmation)</h3>
+              <p>Owner enters Full Name, Login Email, Password, and Retype Password, reviews the warning that this permanently disables <span class="code">admin / admin</span>, confirms, and is redirected straight to the <strong>Owner</strong> workspace.</p>
             </div>
           </li>
           <li class="step">
             <div class="step-num">4</div>
             <div>
-              <h3>Caretaker Activates Workspace</h3>
-              <p><em>Jo Santos</em> opens DormCare on their phone or desktop, clicks <strong>Activate Caretaker Invite</strong>, enters <span class="code">CT-MAB7</span> + a personal password, and lands in the live <strong>Caretaker Dashboard</strong>.</p>
+              <h3>Owner Designates Caretaker Separately in Property Configuration</h3>
+              <p>Inside <strong>Owner → Property Configuration</strong>, the Owner designates Caretaker <em>Jo Santos</em>, generating a one-time <strong>Caretaker Activation Code</strong> (<span class="code">CT-XXXX</span>).</p>
             </div>
           </li>
           <li class="step">
             <div class="step-num">5</div>
             <div>
-              <h3>Owner Transitions to Read-Only Monitoring</h3>
-              <p>Whenever <em>Elena</em> signs in with her Owner credentials, DormCare routes her to the <strong>Read-Only Property Overview</strong>—giving full visibility without interfering in routine maintenance processing.</p>
+              <h3>Caretaker Activates Workspace</h3>
+              <p><em>Jo Santos</em> clicks <strong>Activate Caretaker</strong> on the Login screen, enters <span class="code">CT-XXXX</span> + Password + Retype Password, and enters the Caretaker Dashboard with every Owner-configured room already listed.</p>
             </div>
           </li>
         </ol>
@@ -337,29 +337,29 @@
           <li class="step">
             <div class="step-num">1</div>
             <div>
-              <h3>Caretaker Adds Resident in Tenants & Rooms</h3>
-              <p>Caretaker <em>Jo</em> opens <strong>Tenants & Rooms</strong>, adds <strong>Alex Reyes → Room 204</strong>, and DormCare generates the one-time invite code <span class="code">DC-204-X8K2</span> (and optional QR slip).</p>
+              <h3>Caretaker Prints Room QR Slip from Rooms &amp; Tenants</h3>
+              <p>Every room configured by the Owner already appears in <strong>Rooms &amp; Tenants</strong> with its invite code (e.g., <span class="code">Room 204 → DC-204-X8K2</span>) and <strong>Unoccupied</strong> status. Caretaker <em>Jo</em> clicks <strong>Print QR</strong> and posts or hands the slip to the resident.</p>
             </div>
           </li>
           <li class="step">
             <div class="step-num">2</div>
             <div>
-              <h3>Tenant Scans Printed QR or Opens URL</h3>
-              <p><em>Alex</em> scans the QR posted on the dorm bulletin board (or on their Room 204 welcome slip) using their phone camera, opening DormCare directly in Chrome/Safari.</p>
+              <h3>Tenant Scans Printed QR or Opens Join with Room Code</h3>
+              <p><em>Alex</em> scans the Room 204 QR code on their phone camera (which pre-fills <span class="code">DC-204-X8K2</span>) or taps <strong>Join with Room Code</strong> on the Login screen.</p>
             </div>
           </li>
           <li class="step">
             <div class="step-num">3</div>
             <div>
-              <h3>One-Time Registration via Room Code</h3>
-              <p><em>Alex</em> taps <strong>Join with Room Code</strong>, enters <span class="code">DC-204-X8K2</span> (pre-filled if using a room-specific QR), enters their email & password, and taps <strong>Connect to Room & Sign In</strong>.</p>
+              <h3>Tenant Registers Account</h3>
+              <p><em>Alex</em> enters their <strong>Full Name</strong>, <strong>Email Address</strong>, <strong>Password</strong>, and <strong>Retype Password</strong>, then taps <strong>Create Account &amp; Connect to Room</strong>.</p>
             </div>
           </li>
           <li class="step">
             <div class="step-num">4</div>
             <div>
-              <h3>Instant Room Binding & Future Auto-Login</h3>
-              <p>Alex's account is permanently bound to <strong>Mabuhay House · Room 204</strong>. On future visits, Alex stays signed in (or logs in with email/password). If Alex moves out later, Jo removes the Room 204 association once active tickets close.</p>
+              <h3>Room Updates Automatically to Occupied</h3>
+              <p><em>Alex</em> lands immediately in their <strong>Room 204</strong> Tenant Home, and <strong>Room 204</strong> updates from <em>Unoccupied</em> to <em>Occupied · Alex Reyes</em> in Caretaker's Rooms &amp; Tenants directory.</p>
             </div>
           </li>
         </ol>

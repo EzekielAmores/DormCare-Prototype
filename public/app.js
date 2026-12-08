@@ -9,14 +9,22 @@ import {
   loadSession,
   saveSession,
   authenticateUser,
-  getSessionResident,
+  getOccupiedRooms,
+  getSessionRoom,
   canViewComplaint,
-  ownerConfigureProperty,
+  completeInitialOwnerSetup,
+  ownerUpdatePropertyInfo,
+  ownerAddRoom,
+  ownerRenameRoom,
+  ownerRemoveRoom,
+  ownerAddSharedArea,
+  ownerRenameSharedArea,
+  ownerRemoveSharedArea,
+  ownerDesignateCaretaker,
   activateCaretakerAccount,
-  caretakerAddResident,
-  caretakerUpdateResident,
-  caretakerDeleteResident,
-  tenantConnectWithCode,
+  caretakerRegenerateRoomCode,
+  caretakerClearRoomTenant,
+  tenantJoinRoom,
   createComplaint,
   performComplaintAction,
 } from './state.js';
@@ -52,6 +60,8 @@ const ICONS = {
   bell: '<svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
   archive: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v12h14V8"/><path d="M10 12h4"/></svg>',
   chart: '<svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 4 3 5-6"/></svg>',
+  settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  qr: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
   clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
@@ -59,6 +69,36 @@ const ICONS = {
   logout: '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
   building: '<svg viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M9 22v-4h6v4M8 6h.01M16 6h.01M12 6h.01M12 10h.01M8 10h.01M16 10h.01M12 14h.01M8 14h.01M16 14h.01"/></svg>',
 };
+
+// Deterministic visual QR SVG generator for printable room slips
+function buildQrSvg(seedText) {
+  const size = 21;
+  let hash = 2166136261;
+  for (let i = 0; i < seedText.length; i++) {
+    hash ^= seedText.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const rects = [];
+  const finder = (ox, oy) => {
+    rects.push(`<rect x="${ox}" y="${oy}" width="7" height="7" fill="#2D2520"/>`);
+    rects.push(`<rect x="${ox + 1}" y="${oy + 1}" width="5" height="5" fill="#FFFFFF"/>`);
+    rects.push(`<rect x="${ox + 2}" y="${oy + 2}" width="3" height="3" fill="#2D2520"/>`);
+  };
+  finder(0, 0);
+  finder(size - 7, 0);
+  finder(0, size - 7);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const inFinder = (x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8);
+      if (inFinder) continue;
+      hash = Math.imul(hash ^ (x * 31 + y * 17), 16777619) >>> 0;
+      if ((hash & 3) === 0 || (hash & 7) === 1) {
+        rects.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="#2D2520"/>`);
+      }
+    }
+  }
+  return `<svg viewBox="0 0 ${size} ${size}" width="100%" height="100%" shape-rendering="crispEdges" aria-label="Room QR Code"><rect width="${size}" height="${size}" fill="#FFFFFF"/>${rects.join('')}</svg>`;
+}
 
 function toast(msg) {
   clearTimeout(toastTimer);
@@ -76,11 +116,14 @@ function parseRoute() {
   const query = new URLSearchParams(queryStr);
   const first = parts[0] || '';
 
-  if (['login', 'join', 'activate-caretaker', 'setup'].includes(first)) {
+  if (['login', 'join', 'activate-caretaker'].includes(first)) {
     return { mode: 'auth', page: first, id: parts[1] || '', query };
   }
   if (!session) {
-    return { mode: 'auth', page: state?.property?.configured ? 'login' : 'setup', id: '', query };
+    return { mode: 'auth', page: 'login', id: '', query };
+  }
+  if (session.role === 'setup_admin') {
+    return { mode: 'setup', page: 'initial-setup', id: '', query };
   }
   const role = session.role;
   const defaultPage = role === 'tenant' ? 'home' : role === 'caretaker' ? 'dashboard' : 'overview';
@@ -94,6 +137,7 @@ function go(hashPath) {
 }
 
 function roleHome(role) {
+  if (role === 'setup_admin') return '#/setup';
   if (role === 'caretaker') return '#/caretaker/dashboard';
   if (role === 'owner') return '#/owner/overview';
   return '#/tenant/home';
@@ -126,14 +170,14 @@ function activeRecords() {
 }
 
 function visibleNotifications() {
-  if (!session || session.role === 'owner') return [];
+  if (!session || session.role === 'owner' || session.role === 'setup_admin') return [];
   return activeRecords()
     .flatMap((c) => c.history.filter((e) => e.audience === session.role).map((e) => ({ ...e, complaint: c })))
     .sort((a, b) => new Date(b.at) - new Date(a.at));
 }
 
 function unreadCount() {
-  if (!session || session.role === 'owner') return 0;
+  if (!session || session.role === 'owner' || session.role === 'setup_admin') return 0;
   return visibleNotifications().filter((e) => !state.read[session.role].includes(e.id)).length;
 }
 
@@ -155,7 +199,7 @@ async function mutate(fn, successMsg) {
 function renderDevFloat() {
   const currentRole = session?.role || '';
   return `
-    <div class="dev-float">
+    <div class="dev-float no-print">
       ${
         devOpen
           ? `<div class="dev-panel" role="region" aria-label="Developer testing switcher">
@@ -170,32 +214,34 @@ function renderDevFloat() {
               </div>
               <div class="dev-links">
                 <button type="button" data-dev-action="logout">Sign Out → Login Screen</button>
-                <button type="button" data-dev-preset="fresh">Reset: Fresh Unconfigured Dorm</button>
-                <button type="button" data-dev-preset="connect">Reset: Ready for Room 204 Join</button>
+                <button type="button" data-dev-preset="fresh">Reset: Fresh Dorm (admin / admin)</button>
+                <button type="button" data-dev-preset="connect">Reset: Room 204 Unoccupied</button>
                 <button type="button" data-dev-preset="live">Reset: Live Seeded Mabuhay House</button>
               </div>
               <div class="dev-creds">
-                <strong>Test logins (password: <code>password</code>)</strong><br>
-                Tenant: <code>alex@dorm.ph</code><br>
-                Caretaker: <code>caretaker@dorm.ph</code><br>
-                Owner: <code>owner@dorm.ph</code>
+                ${
+                  !state.property.configured
+                    ? `<strong>First-Run Default Setup Account</strong><br>Username: <code>admin</code> · Password: <code>admin</code>`
+                    : `<strong>Test logins (password: <code>password</code>)</strong><br>Tenant: <code>alex@dorm.ph</code><br>Caretaker: <code>caretaker@dorm.ph</code><br>Owner: <code>owner@dorm.ph</code>`
+                }
               </div>
             </div>`
           : ''
       }
       <button type="button" class="dev-tab-btn" data-toggle-dev>
         <span class="dev-dot"></span>
-        <span>${currentRole ? `Dev: ${currentRole[0].toUpperCase() + currentRole.slice(1)}` : 'Dev Switcher'}</span>
+        <span>${currentRole ? `Dev: ${currentRole === 'setup_admin' ? 'Setup' : currentRole[0].toUpperCase() + currentRole.slice(1)}` : 'Dev Switcher'}</span>
       </button>
     </div>
   `;
 }
 
-// --- Official Authentication & Onboarding Views ---
+// --- Official Authentication Portal (NO public Property Setup link!) ---
 
 function viewAuthPortal(page, query) {
   const isJoin = page === 'join';
   const prefillCode = query.get('code') || '';
+  const configured = state.property.configured;
 
   return `
     <div class="auth-portal">
@@ -205,133 +251,73 @@ function viewAuthPortal(page, query) {
           DormCare
         </div>
         <p style="font-size:0.88rem;color:var(--muted)">
-          ${esc(state.property.name || 'Boarding House')} · ${esc(state.property.address || 'Maintenance Portal')}
+          ${configured ? `${esc(state.property.name)} · ${esc(state.property.address)}` : 'Boarding House Maintenance Portal · Initial Setup Required'}
         </p>
 
-        <div class="auth-tabs" role="tablist">
-          <button type="button" class="${!isJoin ? 'active' : ''}" data-go="#/login">Sign In</button>
-          <button type="button" class="${isJoin ? 'active' : ''}" data-go="#/join">Join with Room Code</button>
-        </div>
+        ${
+          configured
+            ? `<div class="auth-tabs" role="tablist">
+                <button type="button" class="${!isJoin ? 'active' : ''}" data-go="#/login">Sign In</button>
+                <button type="button" class="${isJoin ? 'active' : ''}" data-go="#/join">Join with Room Code</button>
+              </div>`
+            : `<div class="callout amber" style="margin:18px 0;padding:12px 14px">
+                <p style="font-size:0.82rem"><strong>First-time installation:</strong> Sign in with the default setup account (<code>admin</code> / <code>admin</code>) to configure your boarding house and create the official Owner/Admin account.</p>
+              </div>`
+        }
 
         ${
-          !isJoin
+          !isJoin || !configured
             ? `<form data-form="login">
                 <div class="field">
-                  <label for="login-email">Email address</label>
-                  <input class="input" id="login-email" name="email" type="email" placeholder="you@dorm.ph" required>
+                  <label for="login-email">${configured ? 'Email address' : 'Username or Email'}</label>
+                  <input class="input" id="login-email" name="email" type="text" placeholder="${configured ? 'you@dorm.ph' : 'admin'}" required>
                 </div>
                 <div class="field">
                   <label for="login-pass">Password</label>
                   <input class="input" id="login-pass" name="password" type="password" placeholder="Enter your password" required>
                 </div>
                 <button class="btn primary" type="submit" style="width:100%">Sign In</button>
-                <p style="font-size:0.78rem;color:var(--muted);margin-top:14px;text-align:center">
-                  Sign in as <strong>Tenant</strong>, <strong>Caretaker</strong>, or <strong>Owner</strong> — DormCare routes you to your authorized workspace automatically.
-                </p>
-              </form>
-              <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:0.8rem">
-                <a href="#/activate-caretaker" style="color:var(--clay);font-weight:600;text-decoration:none">Activate Caretaker Invite</a>
-                <a href="#/setup" style="color:var(--muted);text-decoration:none">Property Setup</a>
-              </div>`
+                ${
+                  configured
+                    ? `<p style="font-size:0.78rem;color:var(--muted);margin-top:14px;text-align:center">
+                        Sign in as <strong>Tenant</strong>, <strong>Caretaker</strong>, or <strong>Owner</strong> — DormCare routes you automatically.
+                      </p>
+                      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:0.8rem">
+                        <a href="#/activate-caretaker" style="color:var(--clay);font-weight:600;text-decoration:none">Have a Caretaker Invite Code? Activate here</a>
+                      </div>`
+                    : ''
+                }
+              </form>`
             : `<form data-form="tenant-join">
                 <div class="callout" style="padding:12px 14px;margin-bottom:16px">
-                  <p style="font-size:0.82rem"><strong>New resident?</strong> Enter the one-time Room Invite Code from your caretaker (or scan your room's QR slip) to create your account.</p>
+                  <p style="font-size:0.82rem"><strong>Joining your room?</strong> Scan your room's QR slip or enter the Room Invite Code below to register your resident account.</p>
                 </div>
                 <div class="field">
                   <label for="join-code">Room Invite Code *</label>
-                  <input class="input" id="join-code" name="inviteCode" value="${esc(prefillCode)}" placeholder="e.g. DC-204-XXXX" required>
+                  <input class="input" id="join-code" name="inviteCode" value="${esc(prefillCode)}" placeholder="e.g. DC-204-X8K2" required>
+                </div>
+                <div class="field">
+                  <label for="join-name">Your Full Name *</label>
+                  <input class="input" id="join-name" name="name" placeholder="e.g. Alex Reyes" required>
                 </div>
                 <div class="field">
                   <label for="join-email">Your Email Address *</label>
-                  <input class="input" id="join-email" name="email" type="email" placeholder="name@student.msuiit.edu.ph" required>
+                  <input class="input" id="join-email" name="email" type="email" placeholder="alex@student.msuiit.edu.ph" required>
                 </div>
-                <div class="field">
-                  <label for="join-pass">Create Password *</label>
-                  <input class="input" id="join-pass" name="password" type="password" placeholder="At least 4 characters" required minlength="4">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="join-pass">Password *</label>
+                    <input class="input" id="join-pass" name="password" type="password" placeholder="Min. 4 chars" required minlength="4">
+                  </div>
+                  <div class="field">
+                    <label for="join-pass2">Retype Password *</label>
+                    <input class="input" id="join-pass2" name="confirmPassword" type="password" placeholder="Retype password" required minlength="4">
+                  </div>
                 </div>
-                <button class="btn primary" type="submit" style="width:100%">Connect to Room & Sign In</button>
+                <button class="btn primary" type="submit" style="width:100%">Create Account & Connect to Room</button>
               </form>`
         }
       </div>
-    </div>
-  `;
-}
-
-function viewOwnerSetup() {
-  const configured = state.property.configured;
-  return `
-    <div class="auth-shell" style="max-width:760px">
-      <div class="page-head">
-        <div>
-          <div class="eyebrow">Boarding House Initialization · Owner</div>
-          <h1>${configured ? 'Property Setup & Caretaker Invite' : 'Set Up Your Boarding House'}</h1>
-          <p>Configure the boarding house name, room codes, shared areas, and designate the Caretaker who will manage daily maintenance operations.</p>
-        </div>
-        ${configured ? `<a class="btn" href="${session ? roleHome(session.role) : '#/login'}">Back</a>` : ''}
-      </div>
-
-      ${
-        configured && !state.caretaker.activated
-          ? `<div class="callout sage">
-              <h3>${esc(state.property.name)} is ready!</h3>
-              <p>Share this one-time activation code with Caretaker <strong>${esc(state.caretaker.name)}</strong> (${esc(state.caretaker.email)}):</p>
-              <p style="margin-top:10px">
-                <span class="code-pill">${esc(state.caretaker.inviteCode)}</span>
-                <button class="btn sm" style="margin-left:8px" data-copy="${esc(state.caretaker.inviteCode)}">Copy Code</button>
-                <a class="btn sm primary" style="margin-left:8px" href="#/activate-caretaker?code=${encodeURIComponent(state.caretaker.inviteCode)}">Activate Caretaker →</a>
-              </p>
-            </div>`
-          : ''
-      }
-
-      <form class="panel panel-pad" data-form="owner-setup">
-        <h2 style="margin-bottom:14px">1. Boarding House & Room Codes</h2>
-        <div class="form-grid">
-          <div class="field">
-            <label for="prop-name">Boarding house name *</label>
-            <input class="input" id="prop-name" name="propertyName" value="${esc(state.property.name || 'Mabuhay House')}" required>
-          </div>
-          <div class="field">
-            <label for="prop-addr">Address *</label>
-            <input class="input" id="prop-addr" name="address" value="${esc(state.property.address || 'Tibanga, Iligan City')}" required>
-          </div>
-        </div>
-        <div class="form-grid">
-          <div class="field">
-            <label for="prop-rooms">Room codes (comma-separated) *</label>
-            <input class="input" id="prop-rooms" name="roomsText" value="${esc(state.property.rooms.join(', '))}" required>
-          </div>
-          <div class="field">
-            <label for="prop-shared">Shared areas (comma-separated)</label>
-            <input class="input" id="prop-shared" name="sharedAreasText" value="${esc(state.property.sharedAreas.join(', '))}">
-          </div>
-        </div>
-
-        <h2 style="margin:18px 0 14px">2. Owner Account & Designated Caretaker</h2>
-        <div class="form-grid">
-          <div class="field">
-            <label for="owner-name">Owner full name *</label>
-            <input class="input" id="owner-name" name="ownerName" value="${esc(state.owner.name)}" required>
-          </div>
-          <div class="field">
-            <label for="owner-email">Owner login email *</label>
-            <input class="input" id="owner-email" name="ownerEmail" type="email" value="${esc(state.owner.email)}" required>
-          </div>
-        </div>
-        <div class="form-grid">
-          <div class="field">
-            <label for="ct-name">Designated caretaker name *</label>
-            <input class="input" id="ct-name" name="caretakerName" value="${esc(state.caretaker.name || 'Jo Santos')}" required>
-          </div>
-          <div class="field">
-            <label for="ct-email">Caretaker email *</label>
-            <input class="input" id="ct-email" name="caretakerEmail" type="email" value="${esc(state.caretaker.email || 'caretaker@dorm.ph')}" required>
-          </div>
-        </div>
-        <div class="btn-row">
-          <button class="btn primary" type="submit">${configured ? 'Save Property Settings' : 'Complete Setup & Generate Caretaker Code'}</button>
-        </div>
-      </form>
     </div>
   `;
 }
@@ -343,15 +329,21 @@ function viewActivateCaretaker(query) {
       <div class="auth-card">
         <div class="eyebrow">Caretaker Activation</div>
         <h2 style="font-size:1.35rem;margin-top:4px">Activate Caretaker Account</h2>
-        <p style="font-size:0.86rem;color:var(--muted);margin:6px 0 18px">Enter the activation code given by the Property Owner to set your password and open the Caretaker workspace.</p>
+        <p style="font-size:0.86rem;color:var(--muted);margin:6px 0 18px">Enter the activation code given by the Owner to set your password and access the Caretaker workspace.</p>
         <form data-form="activate-caretaker">
           <div class="field">
             <label for="act-code">Caretaker Activation Code *</label>
             <input class="input" id="act-code" name="inviteCode" value="${esc(prefillCode)}" placeholder="e.g. CT-XXXX" required>
           </div>
-          <div class="field">
-            <label for="act-pass">Create Caretaker Password *</label>
-            <input class="input" id="act-pass" name="password" type="password" placeholder="At least 4 characters" required minlength="4">
+          <div class="form-grid">
+            <div class="field">
+              <label for="act-pass">Password *</label>
+              <input class="input" id="act-pass" name="password" type="password" placeholder="Min. 4 chars" required minlength="4">
+            </div>
+            <div class="field">
+              <label for="act-pass2">Retype Password *</label>
+              <input class="input" id="act-pass2" name="confirmPassword" type="password" placeholder="Retype password" required minlength="4">
+            </div>
           </div>
           <button class="btn primary" type="submit" style="width:100%">Activate & Sign In</button>
         </form>
@@ -363,10 +355,392 @@ function viewActivateCaretaker(query) {
   `;
 }
 
+// --- Shared Interactive Rooms & Shared Areas List Widgets ---
+
+function renderRoomsListWidget() {
+  return `
+    <div class="panel panel-pad">
+      <h2 style="font-size:1.05rem;margin-bottom:4px">Rooms List (${state.rooms.length})</h2>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px">Every room automatically receives a unique Room Invite Code and printable QR slip for the Caretaker.</p>
+      <ul class="item-list">
+        ${
+          state.rooms.length
+            ? state.rooms
+                .map(
+                  (r) => `<li>
+                    <div>
+                      <strong>Room ${esc(r.code)}</strong>
+                      <span class="code-pill" style="margin-left:8px">${esc(r.inviteCode)}</span>
+                      ${r.tenant ? `<span class="badge sage" style="margin-left:6px">Occupied · ${esc(r.tenant.name)}</span>` : `<span class="badge gray" style="margin-left:6px">Unoccupied</span>`}
+                    </div>
+                    <div class="btn-row">
+                      <button type="button" class="btn sm" data-action="rename-room" data-id="${r.id}">Rename</button>
+                      <button type="button" class="btn sm danger" data-action="remove-room" data-id="${r.id}">Remove</button>
+                    </div>
+                  </li>`
+                )
+                .join('')
+            : `<li style="color:var(--muted)">No rooms configured yet. Add your first room below.</li>`
+        }
+      </ul>
+      <form class="inline-add" data-form="add-room">
+        <input class="input" name="code" placeholder="Add room code (e.g. 205 or A-1)" required>
+        <button class="btn primary" type="submit">${ICONS.plus} Add Room</button>
+      </form>
+    </div>
+  `;
+}
+
+function renderSharedAreasListWidget() {
+  return `
+    <div class="panel panel-pad">
+      <h2 style="font-size:1.05rem;margin-bottom:4px">Shared Areas List (${state.property.sharedAreas.length})</h2>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px">Common areas tenants can select when reporting shared facility concerns.</p>
+      <ul class="item-list">
+        ${
+          state.property.sharedAreas.length
+            ? state.property.sharedAreas
+                .map(
+                  (area, idx) => `<li>
+                    <strong>${esc(area)}</strong>
+                    <div class="btn-row">
+                      <button type="button" class="btn sm" data-action="rename-area" data-idx="${idx}">Rename</button>
+                      <button type="button" class="btn sm danger" data-action="remove-area" data-idx="${idx}">Remove</button>
+                    </div>
+                  </li>`
+                )
+                .join('')
+            : `<li style="color:var(--muted)">No shared areas added yet.</li>`
+        }
+      </ul>
+      <form class="inline-add" data-form="add-area">
+        <input class="input" name="name" placeholder="Add shared area (e.g. Rooftop laundry)" required>
+        <button class="btn primary" type="submit">${ICONS.plus} Add Area</button>
+      </form>
+    </div>
+  `;
+}
+
+// --- First-Time Initial Setup (Only accessible after signing in as default admin / admin) ---
+
+function viewInitialSetup() {
+  return `
+    <div class="auth-shell" style="max-width:860px">
+      <div class="page-head">
+        <div>
+          <div class="eyebrow">First-Time Boarding House Setup · Signed in as default admin</div>
+          <h1>Initialize DormCare & Create Owner Account</h1>
+          <p>Set up your boarding house details, rooms, shared areas, and official Owner/Admin account. You will designate your Caretaker separately inside Owner → Property Configuration.</p>
+        </div>
+        <button class="btn" data-action="sign-out">${ICONS.logout} Cancel & Sign Out</button>
+      </div>
+
+      <div class="grid-even" style="margin-bottom:20px">
+        ${renderRoomsListWidget()}
+        ${renderSharedAreasListWidget()}
+      </div>
+
+      <form class="panel panel-pad" data-form="initial-owner-setup">
+        <h2 style="margin-bottom:14px">1. Boarding House Details</h2>
+        <div class="form-grid">
+          <div class="field">
+            <label for="setup-prop-name">Boarding house name *</label>
+            <input class="input" id="setup-prop-name" name="propertyName" value="${esc(state.property.name || 'Mabuhay House')}" required>
+          </div>
+          <div class="field">
+            <label for="setup-prop-addr">Address *</label>
+            <input class="input" id="setup-prop-addr" name="address" value="${esc(state.property.address || 'Tibanga, Iligan City')}" required>
+          </div>
+        </div>
+
+        <h2 style="margin:20px 0 12px">2. Official Owner / Admin Account</h2>
+        <div class="callout clay" style="margin-bottom:16px">
+          <h3>Important Security Warning</h3>
+          <p>This account will <strong>permanently replace</strong> the default <code>admin / admin</code> login and serve as the official <strong>Owner / Property Admin</strong> account for this boarding house. Please double-check your email and password before confirming.</p>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="setup-owner-name">Owner full name *</label>
+            <input class="input" id="setup-owner-name" name="ownerName" placeholder="e.g. Elena Villanueva" required>
+          </div>
+          <div class="field">
+            <label for="setup-owner-email">Owner login email *</label>
+            <input class="input" id="setup-owner-email" name="ownerEmail" type="email" placeholder="owner@dorm.ph" required>
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="setup-owner-pass">Password *</label>
+            <input class="input" id="setup-owner-pass" name="ownerPassword" type="password" placeholder="Min. 4 characters" required minlength="4">
+          </div>
+          <div class="field">
+            <label for="setup-owner-pass2">Retype Password *</label>
+            <input class="input" id="setup-owner-pass2" name="confirmPassword" type="password" placeholder="Retype exact password" required minlength="4">
+          </div>
+        </div>
+
+        <button class="btn primary" type="submit">Review & Confirm Official Owner Account</button>
+      </form>
+    </div>
+  `;
+}
+
+// --- Owner Views (Read-Only Stats + Separate Property Configuration Tab!) ---
+
+function viewOwnerOverview() {
+  const records = activeRecords();
+  const pending = records.filter((c) => !['Resolved', 'Closed'].includes(c.status));
+  const overdue = pending.filter(isOverdue);
+  const maxCat = Math.max(1, ...CATEGORIES.map((cat) => records.filter((c) => c.category === cat).length));
+
+  return `
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Owner Monitoring · Strictly Read-Only Statistics</div>
+        <h1>Property Maintenance Overview</h1>
+        <p>${esc(state.property.name)} · ${esc(state.property.address)} · Caretaker: <strong>${esc(state.caretaker.name || 'Not designated yet')}</strong></p>
+      </div>
+      <span class="badge gray" style="padding:7px 14px;font-size:0.8rem">${ICONS.shield} READ ONLY STATS</span>
+    </div>
+
+    ${
+      !state.caretaker.name
+        ? `<div class="callout amber">
+            <h3>No Caretaker Designated Yet</h3>
+            <p>Open <strong>Property Configuration</strong> to designate your Caretaker and generate their activation code.</p>
+            <div style="margin-top:10px"><a class="btn primary sm" href="#/owner/config">Open Property Configuration</a></div>
+          </div>`
+        : ''
+    }
+
+    <div class="stats-grid">
+      <div class="stat-card"><span>Total Complaints</span><strong>${records.length}</strong><small>All active & closed</small></div>
+      <div class="stat-card"><span>Pending</span><strong>${pending.length}</strong><small>Open lifecycle tickets</small></div>
+      <div class="stat-card"><span>Resolved (To Verify)</span><strong>${records.filter((c) => c.status === 'Resolved').length}</strong><small>Awaiting tenant check</small></div>
+      <div class="stat-card"><span>Closed</span><strong>${records.filter((c) => c.status === 'Closed').length}</strong><small>Tenant confirmed</small></div>
+      <div class="stat-card highlight"><span>Overdue Commitments</span><strong>${overdue.length}</strong><small>Subset of pending</small></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>Recent Complaint Records</h2><p>Read-only audit trail</p></div>
+          <a class="btn sm" href="#/owner/complaints">View all</a>
+        </div>
+        ${records.length ? records.slice(0, 6).map((c) => renderComplaintRow(c, 'owner')).join('') : `<div class="panel-pad"><p style="color:var(--muted)">No complaints recorded yet.</p></div>`}
+      </div>
+
+      <div class="panel panel-pad">
+        <h2 style="font-size:1.05rem;margin-bottom:14px">Complaints by Category</h2>
+        <ul class="bar-list">
+          ${CATEGORIES.map((cat) => {
+            const count = records.filter((c) => c.category === cat).length;
+            if (!count) return '';
+            const pct = Math.round((count / maxCat) * 100);
+            return `<li><div class="bar-item-head"><span>${esc(cat)}</span><strong>${count}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></li>`;
+          }).join('') || '<p style="color:var(--muted)">No category data yet.</p>'}
+        </ul>
+        <div class="callout" style="margin-top:20px;margin-bottom:0">
+          <h3>Room Occupancy</h3>
+          <p>${getOccupiedRooms(state).length} of ${state.rooms.length} rooms occupied</p>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function viewOwnerConfig() {
+  return `
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Owner / Property Admin</div>
+        <h1>Property Configuration</h1>
+        <p>Manage boarding house details, room codes, shared areas, and designate your Caretaker.</p>
+      </div>
+    </div>
+
+    <div class="grid-even" style="margin-bottom:20px">
+      <form class="panel panel-pad" data-form="owner-update-info">
+        <h2 style="font-size:1.05rem;margin-bottom:14px">Boarding House Profile</h2>
+        <div class="field">
+          <label>Boarding house name *</label>
+          <input class="input" name="propertyName" value="${esc(state.property.name)}" required>
+        </div>
+        <div class="field">
+          <label>Address *</label>
+          <input class="input" name="address" value="${esc(state.property.address)}" required>
+        </div>
+        <button class="btn primary" type="submit">Save Boarding House Info</button>
+      </form>
+
+      <form class="panel panel-pad" data-form="owner-designate-caretaker">
+        <h2 style="font-size:1.05rem;margin-bottom:4px">Designated Caretaker</h2>
+        <p style="font-size:0.82rem;color:var(--muted);margin-bottom:14px">Separate from your Owner account. The Caretaker operates daily complaints and room onboarding.</p>
+        ${
+          state.caretaker.name
+            ? `<div class="callout ${state.caretaker.activated ? 'sage' : 'amber'}" style="margin-bottom:14px;padding:12px 14px">
+                <strong>${esc(state.caretaker.name)}</strong> (${esc(state.caretaker.email)})<br>
+                <span style="font-size:0.82rem">${
+                  state.caretaker.activated
+                    ? 'Status: Activated & Active'
+                    : `Pending activation · Code: <span class="code-pill">${esc(state.caretaker.inviteCode)}</span> <button type="button" class="btn sm" style="margin-left:6px" data-copy="${esc(state.caretaker.inviteCode)}">Copy</button>`
+                }</span>
+              </div>`
+            : ''
+        }
+        <div class="field">
+          <label>Caretaker Full Name *</label>
+          <input class="input" name="caretakerName" value="${esc(state.caretaker.name || '')}" placeholder="e.g. Jo Santos" required>
+        </div>
+        <div class="field">
+          <label>Caretaker Login Email *</label>
+          <input class="input" name="caretakerEmail" type="email" value="${esc(state.caretaker.email || '')}" placeholder="caretaker@dorm.ph" required>
+        </div>
+        <button class="btn primary" type="submit">${state.caretaker.name ? 'Update Caretaker & Generate New Code' : 'Designate Caretaker & Generate Code'}</button>
+      </form>
+    </div>
+
+    <div class="grid-even">
+      ${renderRoomsListWidget()}
+      ${renderSharedAreasListWidget()}
+    </div>
+  `;
+}
+
+// --- Caretaker Views (Room-First "Rooms & Tenants" with Pre-Generated Invite Codes + Printable QR!) ---
+
+function viewCaretakerDashboard() {
+  const records = activeRecords();
+  const pending = records.filter((c) => !['Resolved', 'Closed'].includes(c.status));
+  const awaitingAck = pending.filter((c) => c.status === 'Schedule Proposed');
+  const scheduled = pending.filter((c) => c.status === 'Scheduled');
+  const overdue = pending.filter(isOverdue);
+  const visits = pending.filter((c) => c.schedule).sort((a, b) => new Date(a.schedule.start) - new Date(b.schedule.start));
+
+  return `
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Caretaker Workspace · Operational Admin</div>
+        <h1>Maintenance Dashboard</h1>
+        <p>${esc(state.property.name)} · Triage requests, assess repair timing & duration, confirm tenant availability, and track outcomes.</p>
+      </div>
+      <div class="btn-row">
+        <a class="btn" href="#/caretaker/new">${ICONS.plus} Record External Report</a>
+        <a class="btn primary" href="#/caretaker/inbox">Open Complaint Inbox</a>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card highlight"><span>New (Unacknowledged)</span><strong>${records.filter((c) => c.status === 'Submitted').length}</strong><small>Needs review</small></div>
+      <div class="stat-card"><span>Awaiting Tenant Avail.</span><strong>${awaitingAck.length}</strong><small>Schedule proposed</small></div>
+      <div class="stat-card"><span>Confirmed Scheduled</span><strong>${scheduled.length}</strong><small>Ready for visit</small></div>
+      <div class="stat-card"><span>Overdue Commitments</span><strong>${overdue.length}</strong><small>Past update or window</small></div>
+      <div class="stat-card"><span>Resolved (To Verify)</span><strong>${records.filter((c) => c.status === 'Resolved').length}</strong><small>Awaiting tenant check</small></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>Active Complaints</h2><p>Newest reports requiring triage or scheduling</p></div>
+          <a class="btn sm" href="#/caretaker/inbox">View inbox</a>
+        </div>
+        ${pending.length ? pending.slice(0, 5).map((c) => renderComplaintRow(c, 'caretaker')).join('') : `<div class="panel-pad"><p style="color:var(--muted)">No pending complaints.</p></div>`}
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div><h2>Repair Windows</h2><p>Proposed & tenant-confirmed visits</p></div>
+          <a class="btn sm" href="#/caretaker/schedule">All</a>
+        </div>
+        ${
+          visits.length
+            ? visits
+                .slice(0, 4)
+                .map(
+                  (c) => `<a class="list-row" href="#/caretaker/complaint/${c.id}">
+                    <div class="list-row-main">
+                      <div class="list-row-title">${fmtDay(c.schedule.start)}, ${fmtTime(c.schedule.start)}–${fmtTime(c.schedule.end)} ${statusBadge(c.status)}</div>
+                      <div class="list-row-meta"><span>${c.id} · ${esc(c.title)}</span><span>Est. ${durationText(c.schedule.durationMinutes)}</span></div>
+                    </div>
+                  </a>`
+                )
+                .join('')
+            : `<div class="panel-pad"><p style="color:var(--muted)">No repair windows scheduled yet.</p></div>`
+        }
+      </div>
+    </div>
+  `;
+}
+
+function viewCaretakerRooms() {
+  const occupiedCount = getOccupiedRooms(state).length;
+  return `
+    <div class="page-head">
+      <div>
+        <div class="eyebrow">Room-First Directory · Configured by Owner</div>
+        <h1>Rooms & Tenants</h1>
+        <p>${occupiedCount} of ${state.rooms.length} rooms occupied. Every room already has its invite code and printable QR slip ready for tenants to scan and register.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Room</th>
+              <th>Occupancy & Tenant Info</th>
+              <th>Room Invite Code</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              state.rooms.length
+                ? state.rooms
+                    .map(
+                      (r) => `<tr>
+                        <td><strong>Room ${esc(r.code)}</strong></td>
+                        <td>
+                          ${
+                            r.tenant
+                              ? `<span class="badge sage">Occupied</span>
+                                 <div style="margin-top:4px"><strong>${esc(r.tenant.name)}</strong> · <span style="font-size:0.82rem;color:var(--muted)">${esc(r.tenant.email)}</span></div>`
+                              : `<span class="badge gray">Unoccupied</span>
+                                 <div style="margin-top:4px;font-size:0.82rem;color:var(--muted)">Ready for tenant to scan QR or enter room code</div>`
+                          }
+                        </td>
+                        <td>
+                          <span class="code-pill">${esc(r.inviteCode)}</span>
+                          <button class="btn sm" style="margin-left:6px" data-copy="${esc(r.inviteCode)}">Copy</button>
+                        </td>
+                        <td>
+                          <div class="btn-row">
+                            <button class="btn sm primary" data-action="show-qr" data-id="${r.id}">${ICONS.qr} Print QR</button>
+                            ${
+                              r.tenant
+                                ? `<button class="btn sm danger" data-action="clear-room" data-id="${r.id}">Move Out</button>`
+                                : `<button class="btn sm" data-action="regen-code" data-id="${r.id}">New Code</button>`
+                            }
+                          </div>
+                        </td>
+                      </tr>`
+                    )
+                    .join('')
+                : `<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:32px">No rooms configured yet. Ask the Owner to add rooms in Property Configuration.</td></tr>`
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 // --- Tenant Views ---
 
 function viewTenantHome() {
-  const tenant = getSessionResident(state, session);
+  const room = getSessionRoom(state, session);
   const records = activeRecords();
   const open = records.filter((c) => c.status !== 'Closed');
   const needsAvailability = open.find((c) => c.status === 'Schedule Proposed');
@@ -378,7 +752,7 @@ function viewTenantHome() {
   return `
     <div class="page-head">
       <div>
-        <div class="eyebrow">Room ${esc(tenant?.room || session.room || '')} · ${esc(state.property.name)}</div>
+        <div class="eyebrow">Room ${esc(room?.code || session.room || '')} · ${esc(state.property.name)}</div>
         <h1>Welcome, ${esc(session.name.split(' ')[0])}</h1>
         <p>Submit routine maintenance requests, acknowledge caretaker-proposed repair windows, and confirm completed work.</p>
       </div>
@@ -431,11 +805,7 @@ function viewTenantHome() {
           <div><h2>My Complaints</h2><p>Private to your resident account</p></div>
           <a class="btn sm" href="#/tenant/complaints">View all</a>
         </div>
-        ${
-          records.length
-            ? records.slice(0, 5).map((c) => renderComplaintRow(c, 'tenant')).join('')
-            : `<div class="panel-pad"><p style="color:var(--muted)">No complaints reported yet.</p></div>`
-        }
+        ${records.length ? records.slice(0, 5).map((c) => renderComplaintRow(c, 'tenant')).join('') : `<div class="panel-pad"><p style="color:var(--muted)">No complaints reported yet.</p></div>`}
       </div>
 
       <div class="panel">
@@ -464,9 +834,10 @@ function viewTenantHome() {
 
 function viewNewComplaint(role) {
   const isCaretaker = role === 'caretaker';
-  const tenant = getSessionResident(state, session);
-  const defaultLoc = tenant ? `Room ${tenant.room}` : `Room ${state.property.rooms[0] || '204'}`;
-  const locationChoices = [...state.property.rooms.map((r) => `Room ${r}`), ...state.property.sharedAreas];
+  const myRoom = getSessionRoom(state, session);
+  const occupied = getOccupiedRooms(state);
+  const defaultLoc = myRoom ? `Room ${myRoom.code}` : `Room ${state.rooms[0]?.code || '204'}`;
+  const locationChoices = [...state.rooms.map((r) => `Room ${r.code}`), ...state.property.sharedAreas];
 
   return `
     <div style="max-width:740px">
@@ -489,7 +860,7 @@ function viewNewComplaint(role) {
                 <div class="field">
                   <label for="ext-tenant">Resident *</label>
                   <select class="input" id="ext-tenant" name="tenant" required>
-                    ${state.residents.map((r) => `<option value="${esc(r.name)}">${esc(r.name)} (Room ${esc(r.room)})</option>`).join('')}
+                    ${occupied.map((r) => `<option value="${esc(r.tenant.name)}">Room ${esc(r.code)} · ${esc(r.tenant.name)}</option>`).join('')}
                   </select>
                 </div>
                 <div class="field">
@@ -584,126 +955,7 @@ function viewReceipt(c, role) {
   `;
 }
 
-// --- Caretaker Views ---
-
-function viewCaretakerDashboard() {
-  const records = activeRecords();
-  const pending = records.filter((c) => !['Resolved', 'Closed'].includes(c.status));
-  const awaitingAck = pending.filter((c) => c.status === 'Schedule Proposed');
-  const scheduled = pending.filter((c) => c.status === 'Scheduled');
-  const overdue = pending.filter(isOverdue);
-  const visits = pending.filter((c) => c.schedule).sort((a, b) => new Date(a.schedule.start) - new Date(b.schedule.start));
-
-  return `
-    <div class="page-head">
-      <div>
-        <div class="eyebrow">Caretaker Workspace · Operational Admin</div>
-        <h1>Maintenance Dashboard</h1>
-        <p>${esc(state.property.name)} · Triage requests, assess repair duration & timing, confirm tenant availability, and track outcomes.</p>
-      </div>
-      <div class="btn-row">
-        <a class="btn" href="#/caretaker/new">${ICONS.plus} Record External Report</a>
-        <a class="btn primary" href="#/caretaker/inbox">Open Complaint Inbox</a>
-      </div>
-    </div>
-
-    <div class="stats-grid">
-      <div class="stat-card highlight"><span>New (Unacknowledged)</span><strong>${records.filter((c) => c.status === 'Submitted').length}</strong><small>Needs review</small></div>
-      <div class="stat-card"><span>Awaiting Tenant Avail.</span><strong>${awaitingAck.length}</strong><small>Schedule proposed</small></div>
-      <div class="stat-card"><span>Confirmed Scheduled</span><strong>${scheduled.length}</strong><small>Ready for visit</small></div>
-      <div class="stat-card"><span>Overdue Commitments</span><strong>${overdue.length}</strong><small>Past update or window</small></div>
-      <div class="stat-card"><span>Resolved (To Verify)</span><strong>${records.filter((c) => c.status === 'Resolved').length}</strong><small>Awaiting tenant check</small></div>
-    </div>
-
-    <div class="grid-2">
-      <div class="panel">
-        <div class="panel-head">
-          <div><h2>Active Complaints</h2><p>Newest reports requiring triage or scheduling</p></div>
-          <a class="btn sm" href="#/caretaker/inbox">View inbox</a>
-        </div>
-        ${pending.length ? pending.slice(0, 5).map((c) => renderComplaintRow(c, 'caretaker')).join('') : `<div class="panel-pad"><p style="color:var(--muted)">No pending complaints.</p></div>`}
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <div><h2>Repair Windows</h2><p>Proposed & tenant-confirmed visits</p></div>
-          <a class="btn sm" href="#/caretaker/schedule">All</a>
-        </div>
-        ${
-          visits.length
-            ? visits
-                .slice(0, 4)
-                .map(
-                  (c) => `<a class="list-row" href="#/caretaker/complaint/${c.id}">
-                    <div class="list-row-main">
-                      <div class="list-row-title">${fmtDay(c.schedule.start)}, ${fmtTime(c.schedule.start)}–${fmtTime(c.schedule.end)} ${statusBadge(c.status)}</div>
-                      <div class="list-row-meta"><span>${c.id} · ${esc(c.title)}</span><span>Est. ${durationText(c.schedule.durationMinutes)}</span></div>
-                    </div>
-                  </a>`
-                )
-                .join('')
-            : `<div class="panel-pad"><p style="color:var(--muted)">No repair windows scheduled yet.</p></div>`
-        }
-      </div>
-    </div>
-  `;
-}
-
-function viewResidentsDirectory() {
-  return `
-    <div class="page-head">
-      <div>
-        <div class="eyebrow">Tenant Onboarding & Room Directory</div>
-        <h1>Tenants & Rooms</h1>
-        <p>Assign residents to rooms and issue one-time invite codes or QR join slips for ${esc(state.property.name)}.</p>
-      </div>
-      <button class="btn primary" data-action="open-add-resident">${ICONS.plus} Add Tenant & Generate Invite</button>
-    </div>
-
-    <div class="panel">
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Tenant</th>
-              <th>Room</th>
-              <th>Status</th>
-              <th>Invite Code</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              state.residents.length
-                ? state.residents
-                    .map(
-                      (r) => `<tr>
-                        <td><strong>${esc(r.name)}</strong><div style="font-size:0.78rem;color:var(--muted)">${esc(r.email || 'Waiting for tenant to join')}</div></td>
-                        <td>Room ${esc(r.room)}</td>
-                        <td>${r.status === 'connected' ? `<span class="badge sage">Connected</span>` : `<span class="badge amber">Invited</span>`}</td>
-                        <td>
-                          <span class="code-pill">${esc(r.inviteCode)}</span>
-                          <button class="btn sm" style="margin-left:4px" data-copy="${esc(r.inviteCode)}">Copy</button>
-                        </td>
-                        <td>
-                          <div class="btn-row">
-                            <button class="btn sm" data-action="open-edit-resident" data-id="${r.id}">Edit</button>
-                            <button class="btn sm danger" data-action="delete-resident" data-id="${r.id}">Remove</button>
-                          </div>
-                        </td>
-                      </tr>`
-                    )
-                    .join('')
-                : `<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:32px">No residents added yet.</td></tr>`
-            }
-          </tbody>
-        </table>
-      </div>
-    </div>
-  `;
-}
-
-// --- Shared Complaint List & Detail ---
+// --- Shared Complaint List, Detail, Schedule & Updates ---
 
 function renderComplaintRow(c, role) {
   return `
@@ -775,11 +1027,7 @@ function viewComplaintList(role, query, archive = false) {
 function renderStepper(status) {
   let idx = STAGES.indexOf(status);
   if (status === 'On hold') idx = 1;
-  return `
-    <ol class="stepper" aria-label="Complaint lifecycle progress">
-      ${STAGES.map((stage, i) => `<li class="${i < idx ? 'done' : i === idx ? 'current' : ''}">${esc(stage)}</li>`).join('')}
-    </ol>
-  `;
+  return `<ol class="stepper">${STAGES.map((stage, i) => `<li class="${i < idx ? 'done' : i === idx ? 'current' : ''}">${esc(stage)}</li>`).join('')}</ol>`;
 }
 
 function renderCaretakerActionPanel(c, panel) {
@@ -1002,11 +1250,7 @@ function viewCaretakerSchedule() {
   const visits = activeRecords().filter((c) => c.schedule && !['Resolved', 'Closed'].includes(c.status)).sort((a, b) => new Date(a.schedule.start) - new Date(b.schedule.start));
   return `
     <div class="page-head">
-      <div>
-        <div class="eyebrow">Repair Calendar</div>
-        <h1>Proposed & Confirmed Repair Windows</h1>
-        <p>Repair arrangements made outside DormCare are logged here so tenants can acknowledge availability.</p>
-      </div>
+      <div><div class="eyebrow">Repair Calendar</div><h1>Proposed & Confirmed Repair Windows</h1></div>
     </div>
     <div class="panel">
       ${
@@ -1054,62 +1298,6 @@ function viewUpdates() {
   `;
 }
 
-function viewOwnerOverview() {
-  const records = activeRecords();
-  const pending = records.filter((c) => !['Resolved', 'Closed'].includes(c.status));
-  const overdue = pending.filter(isOverdue);
-  const maxCat = Math.max(1, ...CATEGORIES.map((cat) => records.filter((c) => c.category === cat).length));
-
-  return `
-    <div class="page-head">
-      <div>
-        <div class="eyebrow">Owner Monitoring · Strictly Read-Only</div>
-        <h1>Property Maintenance Overview</h1>
-        <p>${esc(state.property.name)} · ${esc(state.property.address)} · Caretaker: <strong>${esc(state.caretaker.name || 'Not activated')}</strong></p>
-      </div>
-      <span class="badge gray" style="padding:7px 14px;font-size:0.8rem">${ICONS.shield} READ ONLY</span>
-    </div>
-
-    <div class="callout readonly">
-      <div>
-        <strong>Owner Oversight Boundary</strong>
-        <p style="font-size:0.84rem;color:var(--muted)">Inspect all complaint histories, repair windows, and overdue commitments. Routine intake and scheduling are handled by your Caretaker.</p>
-      </div>
-      <a class="btn sm" href="#/setup">Property Settings</a>
-    </div>
-
-    <div class="stats-grid">
-      <div class="stat-card"><span>Total Complaints</span><strong>${records.length}</strong><small>All active & closed</small></div>
-      <div class="stat-card"><span>Pending</span><strong>${pending.length}</strong><small>Open lifecycle tickets</small></div>
-      <div class="stat-card"><span>Resolved (To Verify)</span><strong>${records.filter((c) => c.status === 'Resolved').length}</strong><small>Awaiting tenant check</small></div>
-      <div class="stat-card"><span>Closed</span><strong>${records.filter((c) => c.status === 'Closed').length}</strong><small>Tenant confirmed</small></div>
-      <div class="stat-card highlight"><span>Overdue Commitments</span><strong>${overdue.length}</strong><small>Subset of pending</small></div>
-    </div>
-
-    <div class="grid-2">
-      <div class="panel">
-        <div class="panel-head">
-          <div><h2>Recent Complaint Records</h2><p>Click any record to inspect its full read-only timeline</p></div>
-          <a class="btn sm" href="#/owner/complaints">View all</a>
-        </div>
-        ${records.length ? records.slice(0, 6).map((c) => renderComplaintRow(c, 'owner')).join('') : `<div class="panel-pad"><p style="color:var(--muted)">No complaints recorded yet.</p></div>`}
-      </div>
-
-      <div class="panel panel-pad">
-        <h2 style="font-size:1.05rem;margin-bottom:14px">Complaints by Category</h2>
-        <ul class="bar-list">
-          ${CATEGORIES.map((cat) => {
-            const count = records.filter((c) => c.category === cat).length;
-            if (!count) return '';
-            const pct = Math.round((count / maxCat) * 100);
-            return `<li><div class="bar-item-head"><span>${esc(cat)}</span><strong>${count}</strong></div><div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></li>`;
-          }).join('') || '<p style="color:var(--muted)">No category data yet.</p>'}
-        </ul>
-      </div>
-    </div>
-  `;
-}
-
 // --- Shell & Render ---
 
 function renderShell(route, mainHtml) {
@@ -1128,13 +1316,14 @@ function renderShell(route, mainHtml) {
           ['dashboard', 'Dashboard', ICONS.home],
           ['inbox', 'Complaint Inbox', ICONS.inbox],
           ['schedule', 'Schedules', ICONS.calendar],
-          ['residents', 'Tenants & Rooms', ICONS.users],
+          ['rooms', 'Rooms & Tenants', ICONS.users],
           ['updates', 'Updates', ICONS.bell, unread],
           ['archive', 'Archive', ICONS.archive],
         ]
       : [
           ['overview', 'Property Overview', ICONS.chart],
           ['complaints', 'Complaint Records', ICONS.inbox],
+          ['config', 'Property Configuration', ICONS.settings],
         ];
 
   const roleLabel =
@@ -1142,7 +1331,7 @@ function renderShell(route, mainHtml) {
       ? `Room ${session.room || ''} · Tenant`
       : role === 'caretaker'
       ? 'Caretaker · Operational Admin'
-      : 'Owner · Read Only';
+      : 'Owner · Property Admin';
 
   const initials = (session.name || 'U')
     .split(' ')
@@ -1215,11 +1404,13 @@ function render() {
   if (!state) return;
   const route = parseRoute();
 
+  if (route.mode === 'setup') {
+    appEl.innerHTML = `${viewInitialSetup()}${renderDevFloat()}`;
+    return;
+  }
+
   if (route.mode === 'auth') {
-    let body = '';
-    if (route.page === 'setup') body = viewOwnerSetup();
-    else if (route.page === 'activate-caretaker') body = viewActivateCaretaker(route.query);
-    else body = viewAuthPortal(route.page, route.query);
+    const body = route.page === 'activate-caretaker' ? viewActivateCaretaker(route.query) : viewAuthPortal(route.page, route.query);
     appEl.innerHTML = `${body}${renderDevFloat()}`;
     return;
   }
@@ -1232,14 +1423,16 @@ function render() {
   } else if (route.page === 'receipt') {
     mainHtml = record ? viewReceipt(record, route.role) : `<div class="callout amber"><h3>Receipt not found</h3><a class="btn" href="${roleHome(route.role)}">Return</a></div>`;
   } else if (route.page === 'complaint') {
-    mainHtml = record ? viewComplaintDetail(record, route.role, route.query) : `<div class="callout amber"><h3>Record unavailable</h3><p>Not authorized or record not found.</p><div style="margin-top:12px"><a class="btn" href="${roleHome(route.role)}">Return</a></div></div>`;
+    mainHtml = record ? viewComplaintDetail(record, route.role, route.query) : `<div class="callout amber"><h3>Record unavailable</h3><a class="btn" href="${roleHome(route.role)}">Return</a></div>`;
   } else if (route.role === 'owner') {
-    mainHtml = route.page === 'complaints' ? viewComplaintList('owner', route.query) : viewOwnerOverview();
+    if (route.page === 'config') mainHtml = viewOwnerConfig();
+    else if (route.page === 'complaints') mainHtml = viewComplaintList('owner', route.query);
+    else mainHtml = viewOwnerOverview();
   } else if (route.role === 'caretaker') {
     if (route.page === 'inbox') mainHtml = viewComplaintList('caretaker', route.query, false);
     else if (route.page === 'archive') mainHtml = viewComplaintList('caretaker', route.query, true);
     else if (route.page === 'schedule') mainHtml = viewCaretakerSchedule();
-    else if (route.page === 'residents') mainHtml = viewResidentsDirectory();
+    else if (route.page === 'rooms' || route.page === 'residents') mainHtml = viewCaretakerRooms();
     else if (route.page === 'updates') mainHtml = viewUpdates();
     else mainHtml = viewCaretakerDashboard();
   } else {
@@ -1251,27 +1444,68 @@ function render() {
   appEl.innerHTML = `${renderShell(route, mainHtml)}${renderDevFloat()}`;
 }
 
-function openResidentModal(existing = null) {
+// --- Modals (Printable QR Slip, Final Owner Confirmation, Rename Dialogs) ---
+
+function openQrModal(room) {
+  const joinUrl = `${location.origin}${location.pathname}#/join?code=${encodeURIComponent(room.inviteCode)}`;
   modalEl.innerHTML = `
-    <div class="dialog-head">
-      <h3>${existing ? 'Edit Tenant Assignment' : 'Add Tenant & Generate Invite Code'}</h3>
+    <div class="dialog-head no-print">
+      <h3>Printable Room QR Slip · Room ${esc(room.code)}</h3>
       <button class="btn sm" type="button" data-close-modal>Close</button>
     </div>
-    <form class="dialog-body" id="resident-modal-form">
-      <div class="field"><label>Tenant Full Name *</label><input class="input" name="name" value="${esc(existing?.name || '')}" placeholder="e.g. Alex Reyes" required></div>
-      <div class="field"><label>Assigned Room Code *</label><input class="input" name="room" value="${esc(existing?.room || '')}" placeholder="e.g. 204" required></div>
-      <div class="btn-row"><button class="btn primary" type="submit">${existing ? 'Save Changes' : 'Create & Generate Code'}</button><button class="btn" type="button" data-close-modal>Cancel</button></div>
+    <div class="dialog-body">
+      <div class="qr-slip">
+        <div class="eyebrow">${esc(state.property.name)} · DormCare Maintenance Portal</div>
+        <h2 style="font-size:1.45rem;margin-top:4px">Room ${esc(room.code)} Join Slip</h2>
+        <div class="qr-frame">${buildQrSvg(joinUrl)}</div>
+        <p style="font-size:0.86rem;color:var(--ink-soft)">Scan this QR code with your phone camera, or open DormCare and select <strong>Join with Room Code</strong>:</p>
+        <div style="margin:12px 0">
+          <span class="code-pill" style="font-size:1.1rem;padding:6px 14px">${esc(room.inviteCode)}</span>
+        </div>
+        <p style="font-size:0.74rem;color:var(--muted);word-break:break-all">${esc(joinUrl)}</p>
+      </div>
+      <div class="btn-row no-print" style="margin-top:16px;justify-content:center">
+        <button class="btn primary" type="button" id="print-qr-btn">Print QR Slip</button>
+        <button class="btn" type="button" data-copy="${esc(room.inviteCode)}">Copy Code</button>
+        <button class="btn" type="button" id="test-qr-link-btn">Open Join Page (Test)</button>
+      </div>
+    </div>
+  `;
+  modalEl.querySelectorAll('[data-close-modal]').forEach((b) => (b.onclick = () => modalEl.close()));
+  modalEl.querySelector('#print-qr-btn').onclick = () => window.print();
+  modalEl.querySelector('#test-qr-link-btn').onclick = () => {
+    modalEl.close();
+    session = null;
+    saveSession(null);
+    go(`#/join?code=${encodeURIComponent(room.inviteCode)}`);
+    render();
+  };
+  modalEl.showModal();
+}
+
+function openRenameModal(title, label, currentValue, onSave) {
+  modalEl.innerHTML = `
+    <div class="dialog-head">
+      <h3>${esc(title)}</h3>
+      <button class="btn sm" type="button" data-close-modal>Close</button>
+    </div>
+    <form class="dialog-body" id="rename-form">
+      <div class="field">
+        <label>${esc(label)} *</label>
+        <input class="input" name="val" value="${esc(currentValue)}" required>
+      </div>
+      <div class="btn-row">
+        <button class="btn primary" type="submit">Save Name</button>
+        <button class="btn" type="button" data-close-modal>Cancel</button>
+      </div>
     </form>
   `;
   modalEl.querySelectorAll('[data-close-modal]').forEach((b) => (b.onclick = () => modalEl.close()));
-  modalEl.querySelector('#resident-modal-form').onsubmit = async (e) => {
+  modalEl.querySelector('#rename-form').onsubmit = async (e) => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(e.target));
-    const res = await mutate(
-      (s) => (existing ? caretakerUpdateResident(s, existing.id, data) : caretakerAddResident(s, data)),
-      existing ? 'Resident updated.' : 'Resident added & invite code generated.'
-    );
-    if (res.ok) {
+    const val = new FormData(e.target).get('val');
+    const ok = await onSave(val);
+    if (ok) {
       modalEl.close();
       render();
     }
@@ -1279,7 +1513,40 @@ function openResidentModal(existing = null) {
   modalEl.showModal();
 }
 
-// --- Events ---
+function openOwnerConfirmModal(data) {
+  modalEl.innerHTML = `
+    <div class="dialog-head">
+      <h3>Final Confirmation · Official Owner / Admin Account</h3>
+      <button class="btn sm" type="button" data-close-modal>Close</button>
+    </div>
+    <div class="dialog-body">
+      <div class="callout clay">
+        <p><strong>Heed Warning:</strong> Confirming will <strong>permanently disable</strong> the default <code>admin / admin</code> login and set the account below as the official Owner / Property Admin for <strong>${esc(data.propertyName)}</strong>.</p>
+      </div>
+      <p style="font-size:0.9rem;margin-bottom:6px"><strong>Owner Name:</strong> ${esc(data.ownerName)}</p>
+      <p style="font-size:0.9rem;margin-bottom:6px"><strong>Login Email:</strong> ${esc(data.ownerEmail)}</p>
+      <p style="font-size:0.9rem;margin-bottom:16px"><strong>Configured Rooms:</strong> ${state.rooms.length} room(s) · <strong>Shared Areas:</strong> ${state.property.sharedAreas.length}</p>
+      <div class="btn-row">
+        <button class="btn primary" type="button" id="confirm-owner-setup">Yes, Create Official Owner Account</button>
+        <button class="btn" type="button" data-close-modal>Go Back & Edit</button>
+      </div>
+    </div>
+  `;
+  modalEl.querySelectorAll('[data-close-modal]').forEach((b) => (b.onclick = () => modalEl.close()));
+  modalEl.querySelector('#confirm-owner-setup').onclick = async () => {
+    const res = await mutate((s) => completeInitialOwnerSetup(s, data), 'Setup complete! Signed in as Official Owner.');
+    if (res.ok) {
+      modalEl.close();
+      session = res.result;
+      saveSession(session);
+      go('#/owner/overview');
+      render();
+    }
+  };
+  modalEl.showModal();
+}
+
+// --- Global Event Listeners ---
 
 document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-toggle-dev]')) {
@@ -1298,8 +1565,8 @@ document.addEventListener('click', async (e) => {
   if (devRoleBtn) {
     const role = devRoleBtn.dataset.devRole;
     if (!state.property.configured) {
-      toast('Property not configured yet. Complete Owner Setup first.');
-      go('#/setup');
+      toast('Dorm not configured yet. Sign in with admin / admin to set it up.');
+      go('#/login');
       return;
     }
     if (role === 'owner') {
@@ -1312,13 +1579,13 @@ document.addEventListener('click', async (e) => {
       }
       session = { role: 'caretaker', userId: 'caretaker', name: state.caretaker.name, email: state.caretaker.email };
     } else {
-      const resident = state.residents.find((r) => r.status === 'connected');
-      if (!resident) {
-        toast('No connected tenant yet. Join with a Room Invite Code first.');
+      const occ = getOccupiedRooms(state)[0];
+      if (!occ) {
+        toast('No occupied room yet. Join with a Room Invite Code first.');
         go('#/join');
         return;
       }
-      session = { role: 'tenant', userId: resident.id, name: resident.name, email: resident.email, room: resident.room };
+      session = { role: 'tenant', userId: occ.tenant.id, name: occ.tenant.name, email: occ.tenant.email, roomId: occ.id, room: occ.code };
     }
     saveSession(session);
     toast(`Switched test session → ${session.name} (${role})`);
@@ -1335,13 +1602,12 @@ document.addEventListener('click', async (e) => {
     session = null;
     saveSession(null);
     toast(`Reset test state: ${preset}`);
-    go(preset === 'fresh' ? '#/setup' : '#/login');
+    go('#/login');
     render();
     return;
   }
 
-  const devActionBtn = e.target.closest('[data-dev-action="logout"]');
-  if (devActionBtn) {
+  if (e.target.closest('[data-dev-action="logout"]')) {
     session = null;
     saveSession(null);
     go('#/login');
@@ -1361,7 +1627,7 @@ document.addEventListener('click', async (e) => {
   }
 
   const readLink = e.target.closest('[data-mark-read]');
-  if (readLink && session && session.role !== 'owner') {
+  if (readLink && session && ['tenant', 'caretaker'].includes(session.role)) {
     const id = readLink.dataset.markRead;
     await mutate((s) => {
       if (!s.read[session.role].includes(id)) s.read[session.role].push(id);
@@ -1389,12 +1655,35 @@ document.addEventListener('click', async (e) => {
     document.getElementById('photo-data').value = '';
     const img = document.getElementById('photo-preview');
     img.style.display = 'none';
-  } else if (action === 'open-add-resident') {
-    openResidentModal();
-  } else if (action === 'open-edit-resident') {
-    openResidentModal(state.residents.find((r) => r.id === id));
-  } else if (action === 'delete-resident') {
-    const res = await mutate((s) => caretakerDeleteResident(s, id), 'Resident removed.');
+  } else if (action === 'rename-room') {
+    const room = state.rooms.find((r) => r.id === id);
+    if (room) {
+      openRenameModal(`Rename Room ${room.code}`, 'New room code', room.code, async (val) => {
+        const r = await mutate((s) => ownerRenameRoom(s, id, val), 'Room renamed.');
+        return r.ok;
+      });
+    }
+  } else if (action === 'remove-room') {
+    const res = await mutate((s) => ownerRemoveRoom(s, id), 'Room removed.');
+    if (res.ok) render();
+  } else if (action === 'rename-area') {
+    const idx = Number(actBtn.dataset.idx);
+    openRenameModal('Rename Shared Area', 'Shared area name', state.property.sharedAreas[idx], async (val) => {
+      const r = await mutate((s) => ownerRenameSharedArea(s, idx, val), 'Shared area renamed.');
+      return r.ok;
+    });
+  } else if (action === 'remove-area') {
+    const idx = Number(actBtn.dataset.idx);
+    const res = await mutate((s) => ownerRemoveSharedArea(s, idx), 'Shared area removed.');
+    if (res.ok) render();
+  } else if (action === 'show-qr') {
+    const room = state.rooms.find((r) => r.id === id);
+    if (room) openQrModal(room);
+  } else if (action === 'regen-code') {
+    const res = await mutate((s) => caretakerRegenerateRoomCode(s, id), 'New room invite code generated.');
+    if (res.ok) render();
+  } else if (action === 'clear-room') {
+    const res = await mutate((s) => caretakerClearRoomTenant(s, id), 'Room marked unoccupied and invite code refreshed.');
     if (res.ok) render();
   } else if (action === 'ack-availability') {
     const res = await mutate((s) => performComplaintAction(s, id, 'ack_availability', {}, session), 'Availability acknowledged!');
@@ -1411,7 +1700,7 @@ document.addEventListener('click', async (e) => {
   } else if (action === 'restore-ticket') {
     const res = await mutate((s) => performComplaintAction(s, id, 'restore', {}, session), 'Complaint restored.');
     if (res.ok) go('#/caretaker/inbox');
-  } else if (action === 'mark-all-read' && session && session.role !== 'owner') {
+  } else if (action === 'mark-all-read' && session && ['tenant', 'caretaker'].includes(session.role)) {
     await mutate((s) => {
       s.read[session.role] = visibleNotifications().map((v) => v.id);
     }, 'All updates marked as read.');
@@ -1443,14 +1732,37 @@ document.addEventListener('submit', async (e) => {
     try {
       session = authenticateUser(state, data);
       saveSession(session);
-      toast(`Welcome back, ${session.name}!`);
+      toast(session.role === 'setup_admin' ? 'Signed in as default setup admin.' : `Welcome back, ${session.name}!`);
       go(roleHome(session.role));
       render();
     } catch (err) {
       toast(err.message);
     }
-  } else if (kind === 'owner-setup') {
-    const res = await mutate((s) => ownerConfigureProperty(s, data), 'Property configured! Caretaker invite code generated.');
+  } else if (kind === 'add-room') {
+    const res = await mutate((s) => ownerAddRoom(s, data.code), `Room ${data.code} added with invite code.`);
+    if (res.ok) render();
+  } else if (kind === 'add-area') {
+    const res = await mutate((s) => ownerAddSharedArea(s, data.name), 'Shared area added.');
+    if (res.ok) render();
+  } else if (kind === 'initial-owner-setup') {
+    if (!data.propertyName?.trim() || !data.ownerName?.trim() || !data.ownerEmail?.trim()) {
+      toast('Complete all required fields.');
+      return;
+    }
+    if (data.ownerPassword !== data.confirmPassword) {
+      toast('Passwords do not match. Please retype the same password.');
+      return;
+    }
+    if (!state.rooms.length) {
+      toast('Add at least one room before completing setup.');
+      return;
+    }
+    openOwnerConfirmModal(data);
+  } else if (kind === 'owner-update-info') {
+    const res = await mutate((s) => ownerUpdatePropertyInfo(s, data), 'Boarding house info updated.');
+    if (res.ok) render();
+  } else if (kind === 'owner-designate-caretaker') {
+    const res = await mutate((s) => ownerDesignateCaretaker(s, data), 'Caretaker designated & activation code generated.');
     if (res.ok) render();
   } else if (kind === 'activate-caretaker') {
     const res = await mutate((s) => activateCaretakerAccount(s, data), 'Caretaker account activated!');
@@ -1461,7 +1773,7 @@ document.addEventListener('submit', async (e) => {
       render();
     }
   } else if (kind === 'tenant-join') {
-    const res = await mutate((s) => tenantConnectWithCode(s, data), 'Connected to your room!');
+    const res = await mutate((s) => tenantJoinRoom(s, data), 'Account created & connected to your room!');
     if (res.ok) {
       session = res.result;
       saveSession(session);
@@ -1505,7 +1817,7 @@ window.addEventListener('hashchange', () => render());
 (async function init() {
   state = await loadState();
   session = loadSession();
-  if (!state.property.configured) {
+  if (!state.property.configured && session && session.role !== 'setup_admin') {
     session = null;
     saveSession(null);
   }

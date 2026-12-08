@@ -2,17 +2,15 @@
 
 Official interactive high-fidelity prototype for **DormCare: A Tenant Complaint and Maintenance Request Management System for Selected Boarding Houses in Iligan City** (ISY130 – Customer Relationship Management).
 
-## Two Separate Files / Entry Points
+## Two Separate Entry Points
 
 1. **Official Working System (`Start_DormCare.cmd` / `node server.mjs`):**
    - Run `node server.mjs` (or double-click `Start_DormCare.cmd`) and open **http://127.0.0.1:4180**.
-   - Uses the official unified **Sign In / Join with Room Code / Activate Caretaker / Property Setup** flow.
-   - Includes a small collapsible **Dev Switcher** floating tab in the bottom-right corner for quick testing and debugging across Tenant, Caretaker, and Owner sessions.
-   - Default seeded test accounts (password: `password`):
-     - **Tenant:** `alex@dorm.ph` (Room 204)
-     - **Caretaker:** `caretaker@dorm.ph`
-     - **Owner:** `owner@dorm.ph`
+   - **First-Time Setup:** On an unconfigured instance, sign in with the default setup account (`admin` / `admin`), configure boarding house details + interactive **Rooms** and **Shared Areas** lists, and create the official **Owner/Admin** account (with Retype Password + Warning & Final Confirmation).
+   - **Owner Workspace:** Read-only maintenance statistics & complaint records + a dedicated **Property Configuration** tab (manage rooms, shared areas, and separately designate the **Caretaker**).
+   - **Caretaker Workspace:** Room-first **Rooms & Tenants** directory with pre-generated room invite codes, **Printable QR Slips**, and Occupied/Unoccupied status; plus complaint triage, repair timing/duration assessment, and scheduling.
+   - **Tenant Join & Workspace:** Tenants scan their room's QR slip or use **Join with Room Code** (Room Code + Full Name + Email + Password + Retype Password), submit maintenance requests, acknowledge caretaker-proposed repair availability, and verify fixes.
+   - **Dev Switcher:** Small collapsible floating tab in the bottom-right corner for quick testing across Tenant, Caretaker, Owner, and fresh-setup presets.
 
 2. **Standalone Scenarios Guide (`DormCare_Scenarios.html`):**
-   - Double-click `DormCare_Scenarios.html` directly in Windows File Explorer — **no local server required**.
-   - Explains real-world deployment (local vs. online), why no separate Admin role is needed, why Tenant accounts are required, and walks through Scenarios 1, 2, and 3 (including the printed QR/room invite slip and Caretaker-first assessment → Tenant availability acknowledgment flow).
+   - Double-click `DormCare_Scenarios.html` directly in File Explorer — **no local server required**.
