@@ -1,0 +1,9 @@
+{
+  "name": "dormcare-high-fidelity",
+  "version": "1.0.0",
+  "description": "DormCare high-fidelity interactive prototype for Owner, Caretaker, and Tenant workflows (ISY130)",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}
