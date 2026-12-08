@@ -1,4 +1,5 @@
-export const STORAGE_KEY = 'dormcare-hifi-v1';
+export const STORAGE_KEY = 'dormcare-official-v1';
+export const SESSION_KEY = 'dormcare-session-v1';
 
 export const STAGES = [
   'Submitted',
@@ -65,7 +66,7 @@ export function makeEvent(title, body, actor, at, audience) {
   return { id: uid(), title, body, actor, at, audience };
 }
 
-function baseBackgroundComplaints() {
+function baseComplaints() {
   const specs = [
     ['002', 'Plumbing', 'Room 101', 'Lea Mendoza', 'Closed', 'Loose sink fitting'],
     ['003', 'Electrical', 'Room 108', 'Mina Santos', 'Closed', 'Study lamp socket'],
@@ -78,33 +79,15 @@ function baseBackgroundComplaints() {
 
   return specs.map(([num, category, location, tenant, status, title]) => {
     const created = isoOffset(-4, 9, 0);
-    const history = [
-      makeEvent('Submitted', 'Complaint saved in DormCare.', tenant, created, 'caretaker'),
-    ];
+    const history = [makeEvent('Submitted', 'Complaint saved in DormCare.', tenant, created, 'caretaker')];
     if (status !== 'Submitted') {
-      history.push(
-        makeEvent(
-          'Acknowledged',
-          'Received and reviewed by caretaker.',
-          'Jo Santos · Caretaker',
-          isoOffset(-4, 9, 25),
-          'tenant'
-        )
-      );
+      history.push(makeEvent('Acknowledged', 'Received and reviewed by caretaker.', 'Jo Santos · Caretaker', isoOffset(-4, 9, 25), 'tenant'));
     }
     let schedule = null;
     let nextUpdate = null;
     if (status === 'Acknowledged' && num === '007') {
-      nextUpdate = isoOffset(-1, 16, 0); // Intentionally overdue for owner dashboard KPI
-      history.push(
-        makeEvent(
-          'Next update committed',
-          'Checking locksmith availability for door cylinder alignment.',
-          'Jo Santos · Caretaker',
-          isoOffset(-3, 14, 0),
-          'tenant'
-        )
-      );
+      nextUpdate = isoOffset(-1, 16, 0);
+      history.push(makeEvent('Next update committed', 'Checking locksmith availability for door cylinder alignment.', 'Jo Santos · Caretaker', isoOffset(-3, 14, 0), 'tenant'));
     }
     if (status === 'Scheduled' || status === 'In Progress') {
       schedule = {
@@ -116,45 +99,17 @@ function baseBackgroundComplaints() {
         tenantResponseNote: 'Confirmed available.',
         respondedAt: isoOffset(-3, 11, 0),
       };
-      history.push(
-        makeEvent(
-          'Schedule proposed',
-          'Estimated 1.5 hours repair window sent for tenant confirmation.',
-          'Jo Santos · Caretaker',
-          isoOffset(-3, 10, 15),
-          'tenant'
-        )
-      );
-      history.push(
-        makeEvent(
-          'Availability acknowledged',
-          'Tenant confirmed availability for the proposed window.',
-          tenant,
-          isoOffset(-3, 11, 0),
-          'caretaker'
-        )
-      );
+      history.push(makeEvent('Schedule proposed', 'Estimated 1.5 hours repair window sent for tenant confirmation.', 'Jo Santos · Caretaker', isoOffset(-3, 10, 15), 'tenant'));
+      history.push(makeEvent('Availability acknowledged', 'Tenant confirmed availability for the proposed window.', tenant, isoOffset(-3, 11, 0), 'caretaker'));
     }
     if (status === 'In Progress') {
-      history.push(
-        makeEvent('In Progress', 'Repair work is currently underway.', 'Jo Santos · Caretaker', isoOffset(0, 8, 30), 'tenant')
-      );
+      history.push(makeEvent('In Progress', 'Repair work is currently underway.', 'Jo Santos · Caretaker', isoOffset(0, 8, 30), 'tenant'));
     }
     if (status === 'Resolved' || status === 'Closed') {
-      history.push(
-        makeEvent(
-          'Resolved',
-          'Completed repair and tested the fixture. Please verify.',
-          'Jo Santos · Caretaker',
-          isoOffset(-2, 15, 0),
-          'tenant'
-        )
-      );
+      history.push(makeEvent('Resolved', 'Completed repair and tested the fixture. Please verify.', 'Jo Santos · Caretaker', isoOffset(-2, 15, 0), 'tenant'));
     }
     if (status === 'Closed') {
-      history.push(
-        makeEvent('Closed', 'Tenant confirmed that the issue is fixed.', tenant, isoOffset(-2, 16, 15), 'caretaker')
-      );
+      history.push(makeEvent('Closed', 'Tenant confirmed that the issue is fixed.', tenant, isoOffset(-2, 16, 15), 'caretaker'));
     }
     return {
       id: `DC-2026-${num}`,
@@ -176,18 +131,19 @@ function baseBackgroundComplaints() {
   });
 }
 
-function baseResidents(includeAlexConnected = true) {
+function baseResidents(includeAlex = true) {
   const list = [
-    { id: 'lea', name: 'Lea Mendoza', email: 'lea.mendoza@student.msuiit.edu.ph', room: '101', status: 'connected', inviteCode: 'DC-101A', joinedAt: isoOffset(-20, 10) },
-    { id: 'ali', name: 'Ali Dizon', email: 'ali.dizon@student.msuiit.edu.ph', room: '102', status: 'connected', inviteCode: 'DC-102B', joinedAt: isoOffset(-18, 11) },
-    { id: 'mina', name: 'Mina Santos', email: 'mina.santos@student.msuiit.edu.ph', room: '108', status: 'connected', inviteCode: 'DC-108C', joinedAt: isoOffset(-15, 14) },
-    { id: 'sam', name: 'Sam Cruz', email: 'sam.cruz@student.msuiit.edu.ph', room: '302', status: 'connected', inviteCode: 'DC-302D', joinedAt: isoOffset(-12, 9) },
+    { id: 'lea', name: 'Lea Mendoza', email: 'lea@dorm.ph', password: 'password', room: '101', status: 'connected', inviteCode: 'DC-101A', joinedAt: isoOffset(-20, 10) },
+    { id: 'ali', name: 'Ali Dizon', email: 'ali@dorm.ph', password: 'password', room: '102', status: 'connected', inviteCode: 'DC-102B', joinedAt: isoOffset(-18, 11) },
+    { id: 'mina', name: 'Mina Santos', email: 'mina@dorm.ph', password: 'password', room: '108', status: 'connected', inviteCode: 'DC-108C', joinedAt: isoOffset(-15, 14) },
+    { id: 'sam', name: 'Sam Cruz', email: 'sam@dorm.ph', password: 'password', room: '302', status: 'connected', inviteCode: 'DC-302D', joinedAt: isoOffset(-12, 9) },
   ];
-  if (includeAlexConnected) {
+  if (includeAlex) {
     list.unshift({
       id: 'alex',
       name: 'Alex Reyes',
-      email: 'alex.reyes@student.msuiit.edu.ph',
+      email: 'alex@dorm.ph',
+      password: 'password',
       room: '204',
       status: 'connected',
       inviteCode: 'DC-204X',
@@ -197,13 +153,12 @@ function baseResidents(includeAlexConnected = true) {
   return list;
 }
 
-export function createScenarioState(scenarioId = 'complaint') {
+export function createPresetState(preset = 'live') {
   const now = new Date('2026-12-08T09:00:00+08:00').toISOString();
 
-  if (scenarioId === 'setup') {
+  if (preset === 'fresh') {
     return {
-      version: 2,
-      activeScenario: 'setup',
+      version: 3,
       clock: now,
       nextId: 1,
       property: {
@@ -215,57 +170,24 @@ export function createScenarioState(scenarioId = 'complaint') {
       },
       owner: {
         name: 'Elena Villanueva',
-        email: 'elena.owner@mabuhayhouse.ph',
-        active: true,
+        email: 'owner@dorm.ph',
+        password: 'password',
       },
       caretaker: {
         name: '',
         email: '',
+        password: '',
         inviteCode: '',
         activated: false,
       },
-      activeTenantId: null,
       residents: [],
       complaints: [],
       read: { tenant: [], caretaker: [] },
     };
   }
 
-  if (scenarioId === 'connect') {
-    return {
-      version: 2,
-      activeScenario: 'connect',
-      clock: now,
-      nextId: 9,
-      property: {
-        configured: true,
-        name: 'Mabuhay House',
-        address: 'Tibanga, Iligan City',
-        rooms: ['101', '102', '108', '204', '302'],
-        sharedAreas: ['Shared kitchen', 'Shared hallway', 'Shared laundry area'],
-      },
-      owner: {
-        name: 'Elena Villanueva',
-        email: 'elena.owner@mabuhayhouse.ph',
-        active: true,
-      },
-      caretaker: {
-        name: 'Jo Santos',
-        email: 'jo.caretaker@mabuhayhouse.ph',
-        inviteCode: 'CT-MAB7',
-        activated: true,
-      },
-      activeTenantId: null,
-      residents: baseResidents(false),
-      complaints: baseBackgroundComplaints(),
-      read: { tenant: [], caretaker: [] },
-    };
-  }
-
-  // Default: 'complaint' scenario (ready for Alex Reyes in Room 204 to submit a complaint)
   return {
-    version: 2,
-    activeScenario: 'complaint',
+    version: 3,
     clock: now,
     nextId: 9,
     property: {
@@ -277,18 +199,18 @@ export function createScenarioState(scenarioId = 'complaint') {
     },
     owner: {
       name: 'Elena Villanueva',
-      email: 'elena.owner@mabuhayhouse.ph',
-      active: true,
+      email: 'owner@dorm.ph',
+      password: 'password',
     },
     caretaker: {
       name: 'Jo Santos',
-      email: 'jo.caretaker@mabuhayhouse.ph',
+      email: 'caretaker@dorm.ph',
+      password: 'password',
       inviteCode: 'CT-MAB7',
       activated: true,
     },
-    activeTenantId: 'alex',
-    residents: baseResidents(true),
-    complaints: baseBackgroundComplaints(),
+    residents: baseResidents(preset === 'live'),
+    complaints: baseComplaints(),
     read: { tenant: [], caretaker: [] },
   };
 }
@@ -298,21 +220,21 @@ export async function loadState() {
     const res = await fetch('/api/state', { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
-      if (data && data.version === 2) return data;
+      if (data && data.version === 3) return data;
     }
   } catch {
-    // Fallback to localStorage when opened offline via file://
+    // Offline fallback
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.version === 2) return parsed;
+      if (parsed && parsed.version === 3) return parsed;
     }
   } catch {
-    // Ignore storage parse error
+    // Ignore parse error
   }
-  const initial = createScenarioState('complaint');
+  const initial = createPresetState('live');
   await saveState(initial);
   return initial;
 }
@@ -330,8 +252,64 @@ export async function saveState(state) {
       body: JSON.stringify(state),
     });
   } catch {
-    // Offline file:// mode
+    // Offline fallback
   }
+}
+
+// --- Session Management (Official Auth Connection) ---
+
+export function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(session) {
+  try {
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
+export function authenticateUser(state, { email, password }) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanPass = password || '';
+  if (!cleanEmail || !cleanPass) throw new Error('Enter your email and password.');
+
+  if (state.owner.email.toLowerCase() === cleanEmail && state.owner.password === cleanPass) {
+    return { role: 'owner', userId: 'owner', name: state.owner.name, email: state.owner.email };
+  }
+  if (
+    state.caretaker.activated &&
+    state.caretaker.email.toLowerCase() === cleanEmail &&
+    state.caretaker.password === cleanPass
+  ) {
+    return { role: 'caretaker', userId: 'caretaker', name: state.caretaker.name, email: state.caretaker.email };
+  }
+  const resident = state.residents.find(
+    (r) => r.status === 'connected' && r.email.toLowerCase() === cleanEmail && r.password === cleanPass
+  );
+  if (resident) {
+    return { role: 'tenant', userId: resident.id, name: resident.name, email: resident.email, room: resident.room };
+  }
+  throw new Error('Invalid email or password. If you are a new tenant, use "Join with Room Code".');
+}
+
+export function getSessionResident(state, session) {
+  if (!session || session.role !== 'tenant') return null;
+  return state.residents.find((r) => r.id === session.userId && r.status === 'connected') || null;
+}
+
+export function canViewComplaint(state, complaint, session) {
+  if (!session) return false;
+  if (session.role !== 'tenant') return true;
+  const resident = getSessionResident(state, session);
+  return Boolean(resident && complaint.tenant === resident.name);
 }
 
 export function advanceClock(state, minutes = 10) {
@@ -340,33 +318,17 @@ export function advanceClock(state, minutes = 10) {
   return state.clock;
 }
 
-export function getActiveTenant(state) {
-  if (!state.residents.length) return null;
-  const found = state.residents.find((r) => r.id === state.activeTenantId && r.status === 'connected');
-  if (found) return found;
-  return state.residents.find((r) => r.status === 'connected') || null;
-}
+// --- Phase 0: Owner Property Setup & Caretaker Activation ---
 
-export function canViewComplaint(state, complaint, role) {
-  if (role !== 'tenant') return true;
-  const tenant = getActiveTenant(state);
-  return Boolean(tenant && complaint.tenant === tenant.name);
-}
-
-// --- Phase 0: Owner Setup & Caretaker Activation ---
-
-export function ownerConfigureProperty(state, { propertyName, address, roomsText, sharedAreasText, ownerName, caretakerName, caretakerEmail }) {
+export function ownerConfigureProperty(
+  state,
+  { propertyName, address, roomsText, sharedAreasText, ownerName, ownerEmail, ownerPassword, caretakerName, caretakerEmail }
+) {
   if (!propertyName?.trim()) throw new Error('Enter the boarding house name.');
-  if (!caretakerName?.trim()) throw new Error('Enter the caretaker name to invite.');
-  const rooms = roomsText
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const sharedAreas = sharedAreasText
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (!rooms.length) throw new Error('Add at least one room number.');
+  if (!caretakerName?.trim()) throw new Error('Enter the designated caretaker name.');
+  const rooms = roomsText.split(',').map((s) => s.trim()).filter(Boolean);
+  const sharedAreas = sharedAreasText.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!rooms.length) throw new Error('Add at least one room code.');
 
   state.property = {
     configured: true,
@@ -376,9 +338,12 @@ export function ownerConfigureProperty(state, { propertyName, address, roomsText
     sharedAreas: sharedAreas.length ? sharedAreas : ['Shared hallway'],
   };
   if (ownerName?.trim()) state.owner.name = ownerName.trim();
+  if (ownerEmail?.trim()) state.owner.email = ownerEmail.trim();
+  if (ownerPassword?.trim()) state.owner.password = ownerPassword.trim();
   state.caretaker = {
     name: caretakerName.trim(),
-    email: (caretakerEmail || 'caretaker@dormcare.local').trim(),
+    email: (caretakerEmail || 'caretaker@dorm.ph').trim(),
+    password: '',
     inviteCode: makeCode('CT'),
     activated: false,
   };
@@ -392,24 +357,25 @@ export function activateCaretakerAccount(state, { inviteCode, password }) {
     throw new Error('Activation code does not match the owner invite.');
   }
   if (!password || password.length < 4) throw new Error('Choose a password of at least 4 characters.');
+  state.caretaker.password = password;
   state.caretaker.activated = true;
+  return { role: 'caretaker', userId: 'caretaker', name: state.caretaker.name, email: state.caretaker.email };
 }
 
-// --- Phase 1: Caretaker Tenant-Room Provisioning & Tenant Connection ---
+// --- Phase 1: Caretaker Tenants & Rooms + Tenant Join ---
 
 export function caretakerAddResident(state, { name, room }) {
-  if (!name?.trim() || !room?.trim()) throw new Error('Enter both tenant name and room.');
+  if (!name?.trim() || !room?.trim()) throw new Error('Enter both tenant name and room code.');
   if (state.residents.some((r) => r.name.toLowerCase() === name.trim().toLowerCase())) {
     throw new Error('A resident with that name already exists.');
   }
   const cleanRoom = room.trim().replace(/^Room\s+/i, '');
-  if (!state.property.rooms.includes(cleanRoom)) {
-    state.property.rooms.push(cleanRoom);
-  }
+  if (!state.property.rooms.includes(cleanRoom)) state.property.rooms.push(cleanRoom);
   const resident = {
     id: uid(),
     name: name.trim(),
     email: '',
+    password: '',
     room: cleanRoom,
     status: 'invited',
     inviteCode: makeCode(`DC-${cleanRoom}`),
@@ -422,79 +388,59 @@ export function caretakerAddResident(state, { name, room }) {
 export function caretakerUpdateResident(state, id, { name, room }) {
   const target = state.residents.find((r) => r.id === id);
   if (!target) throw new Error('Resident not found.');
-  if (!name?.trim() || !room?.trim()) throw new Error('Enter both tenant name and room.');
+  if (!name?.trim() || !room?.trim()) throw new Error('Enter both tenant name and room code.');
   const oldName = target.name;
   target.name = name.trim();
   target.room = room.trim().replace(/^Room\s+/i, '');
   if (!state.property.rooms.includes(target.room)) state.property.rooms.push(target.room);
-  state.complaints
-    .filter((c) => c.tenant === oldName)
-    .forEach((c) => {
-      c.tenant = target.name;
-    });
+  state.complaints.filter((c) => c.tenant === oldName).forEach((c) => {
+    c.tenant = target.name;
+  });
 }
 
 export function caretakerDeleteResident(state, id) {
   const target = state.residents.find((r) => r.id === id);
   if (!target) throw new Error('Resident not found.');
-  const hasActive = state.complaints.some(
-    (c) => c.tenant === target.name && !c.archived && c.status !== 'Closed'
-  );
-  if (hasActive) {
-    throw new Error('This tenant has active complaints. Close or archive them before removing.');
-  }
+  const hasActive = state.complaints.some((c) => c.tenant === target.name && !c.archived && c.status !== 'Closed');
+  if (hasActive) throw new Error('This tenant has active complaints. Close or archive them before removing.');
   state.residents = state.residents.filter((r) => r.id !== id);
-  if (state.activeTenantId === id) {
-    const nextConnected = state.residents.find((r) => r.status === 'connected');
-    state.activeTenantId = nextConnected ? nextConnected.id : null;
-  }
 }
 
 export function tenantConnectWithCode(state, { inviteCode, email, password }) {
-  if (!inviteCode?.trim()) throw new Error('Enter the invite code from your caretaker.');
-  const resident = state.residents.find(
-    (r) => r.inviteCode.toUpperCase() === inviteCode.trim().toUpperCase()
-  );
-  if (!resident) throw new Error('Invite code not found. Ask your caretaker to check Tenants & Rooms.');
+  if (!inviteCode?.trim()) throw new Error('Enter the room invite code from your caretaker.');
+  const resident = state.residents.find((r) => r.inviteCode.toUpperCase() === inviteCode.trim().toUpperCase());
+  if (!resident) throw new Error('Room invite code not found. Verify the code with your caretaker.');
   if (!email?.trim() || !email.includes('@')) throw new Error('Enter a valid email address.');
   if (!password || password.length < 4) throw new Error('Choose a password of at least 4 characters.');
 
   resident.email = email.trim();
+  resident.password = password;
   resident.status = 'connected';
   resident.joinedAt = advanceClock(state, 2);
-  state.activeTenantId = resident.id;
-  return resident;
+  return { role: 'tenant', userId: resident.id, name: resident.name, email: resident.email, room: resident.room };
 }
 
-// --- Phase 2–4: Complaint Lifecycle (Caretaker-First Assessment -> Tenant Availability Ack) ---
+// --- Phase 2–4: Complaint Lifecycle ---
 
-export function createComplaint(state, data, role) {
-  if (role === 'owner') throw new Error('Owners have read-only access.');
+export function createComplaint(state, data, session) {
+  if (!session || session.role === 'owner') throw new Error('Owners have read-only access.');
   let tenantName;
-  if (role === 'tenant') {
-    const active = getActiveTenant(state);
-    if (!active) throw new Error('Connect a tenant account with an invite code first.');
+  if (session.role === 'tenant') {
+    const active = getSessionResident(state, session);
+    if (!active) throw new Error('Your tenant account is not linked to an active room.');
     tenantName = active.name;
   } else {
     tenantName = data.tenant;
-    if (!state.residents.some((r) => r.name === tenantName)) {
-      throw new Error('Select a registered tenant.');
-    }
+    if (!state.residents.some((r) => r.name === tenantName)) throw new Error('Select a registered tenant.');
   }
-  if (!data.title || data.title.trim().length < 5) {
-    throw new Error('Add a short issue summary (at least 5 characters).');
-  }
-  if (!data.description || data.description.trim().length < 10) {
-    throw new Error('Describe the maintenance issue (at least 10 characters).');
-  }
-  if (!data.location?.trim()) {
-    throw new Error('Select a room or shared area.');
-  }
+  if (!data.title || data.title.trim().length < 5) throw new Error('Add a short issue summary (at least 5 characters).');
+  if (!data.description || data.description.trim().length < 10) throw new Error('Describe the issue (at least 10 characters).');
+  if (!data.location?.trim()) throw new Error('Select a room or shared area.');
 
   const usePrimaryId = !state.complaints.some((c) => c.id === 'DC-2026-001');
   const id = usePrimaryId ? 'DC-2026-001' : `DC-2026-${String(state.nextId++).padStart(3, '0')}`;
   const at = advanceClock(state, 5);
-  const channel = role === 'tenant' ? 'DormCare' : data.channel || 'In person';
+  const channel = session.role === 'tenant' ? 'DormCare' : data.channel || 'In person';
 
   const complaint = {
     id,
@@ -510,13 +456,13 @@ export function createComplaint(state, data, role) {
     created: at,
     history: [
       makeEvent(
-        role === 'tenant' ? 'Submitted' : `Recorded from ${channel}`,
-        role === 'tenant'
+        session.role === 'tenant' ? 'Submitted' : `Recorded from ${channel}`,
+        session.role === 'tenant'
           ? 'Complaint saved. Awaiting caretaker acknowledgment and repair assessment.'
           : `Caretaker logged this ${channel.toLowerCase()} report on behalf of ${tenantName}.`,
-        role === 'tenant' ? tenantName : `${state.caretaker.name || 'Caretaker'} · Caretaker`,
+        session.role === 'tenant' ? tenantName : `${state.caretaker.name || 'Caretaker'} · Caretaker`,
         at,
-        role === 'tenant' ? 'caretaker' : 'tenant'
+        session.role === 'tenant' ? 'caretaker' : 'tenant'
       ),
     ],
     schedule: null,
@@ -528,65 +474,41 @@ export function createComplaint(state, data, role) {
   return complaint;
 }
 
-export function performComplaintAction(state, complaintId, action, data, role) {
+export function performComplaintAction(state, complaintId, action, data, session) {
   const c = state.complaints.find((item) => item.id === complaintId);
   if (!c) throw new Error('Complaint not found.');
-  if (!canViewComplaint(state, c, role)) throw new Error('You are not authorized to access this complaint.');
-  if (role === 'owner') throw new Error('Owners have read-only access.');
+  if (!canViewComplaint(state, c, session)) throw new Error('You are not authorized to access this complaint.');
+  if (session.role === 'owner') throw new Error('Owners have read-only access.');
 
-  const actor =
-    role === 'tenant'
-      ? getActiveTenant(state)?.name || 'Tenant'
-      : `${state.caretaker.name || 'Jo Santos'} · Caretaker`;
-  const audience = role === 'tenant' ? 'caretaker' : 'tenant';
+  const actor = session.role === 'tenant' ? session.name : `${state.caretaker.name || 'Jo Santos'} · Caretaker`;
+  const audience = session.role === 'tenant' ? 'caretaker' : 'tenant';
   const at = advanceClock(state, 15);
   const msg = (data.message || '').trim();
 
   if (action === 'message') {
     if (!msg) throw new Error('Write a message first.');
-    c.history.push(makeEvent(role === 'tenant' ? 'Tenant message' : 'Caretaker message', msg, actor, at, audience));
+    c.history.push(makeEvent(session.role === 'tenant' ? 'Tenant message' : 'Caretaker message', msg, actor, at, audience));
     return;
   }
 
-  // Tenant actions
-  if (role === 'tenant') {
+  if (session.role === 'tenant') {
     if (action === 'ack_availability') {
-      if (c.status !== 'Schedule Proposed' || !c.schedule) {
-        throw new Error('There is no pending repair schedule to acknowledge.');
-      }
+      if (c.status !== 'Schedule Proposed' || !c.schedule) throw new Error('No proposed repair schedule to acknowledge.');
       c.status = 'Scheduled';
       c.schedule.availabilityStatus = 'confirmed';
       c.schedule.tenantResponseNote = msg || 'I am available during the proposed repair window.';
       c.schedule.respondedAt = at;
-      c.history.push(
-        makeEvent(
-          'Availability acknowledged',
-          `${c.schedule.tenantResponseNote}`,
-          actor,
-          at,
-          'caretaker'
-        )
-      );
+      c.history.push(makeEvent('Availability acknowledged', c.schedule.tenantResponseNote, actor, at, 'caretaker'));
       return;
     }
     if (action === 'request_reschedule') {
-      if (!['Schedule Proposed', 'Scheduled'].includes(c.status) || !c.schedule) {
-        throw new Error('No repair schedule is active to reschedule.');
-      }
+      if (!['Schedule Proposed', 'Scheduled'].includes(c.status) || !c.schedule) throw new Error('No repair schedule is active.');
       if (!msg) throw new Error('Please explain your conflict or suggest a better time.');
       c.status = 'Acknowledged';
       c.schedule.availabilityStatus = 'reschedule_requested';
       c.schedule.tenantResponseNote = msg;
       c.schedule.respondedAt = at;
-      c.history.push(
-        makeEvent(
-          'Reschedule requested',
-          `Tenant unavailable for proposed window: ${msg}`,
-          actor,
-          at,
-          'caretaker'
-        )
-      );
+      c.history.push(makeEvent('Reschedule requested', `Tenant unavailable for proposed window: ${msg}`, actor, at, 'caretaker'));
       return;
     }
     if (action === 'confirm' && c.status === 'Resolved') {
@@ -602,10 +524,6 @@ export function performComplaintAction(state, complaintId, action, data, role) {
       c.history.push(makeEvent('Reopened', msg, actor, at, 'caretaker'));
       return;
     }
-    if (action === 'followup' && c.status !== 'Closed') {
-      c.history.push(makeEvent('Update requested', 'Tenant requested a status update on this complaint.', actor, at, 'caretaker'));
-      return;
-    }
     throw new Error('That action is not available at this stage.');
   }
 
@@ -615,13 +533,7 @@ export function performComplaintAction(state, complaintId, action, data, role) {
     c.category = data.category || c.category;
     c.priority = data.priority || 'Normal';
     c.history.push(
-      makeEvent(
-        'Acknowledged',
-        msg || 'Received. I will assess the repair timing and duration and send a proposed schedule.',
-        actor,
-        at,
-        'tenant'
-      )
+      makeEvent('Acknowledged', msg || 'Received. I will assess the repair timing and duration and send a proposed schedule.', actor, at, 'tenant')
     );
     return;
   }
@@ -630,15 +542,9 @@ export function performComplaintAction(state, complaintId, action, data, role) {
     const start = new Date(data.start);
     const durationMinutes = Number(data.durationMinutes || 120);
     if (!Number.isFinite(start.getTime())) throw new Error('Choose a valid repair start date and time.');
-    if (!Number.isFinite(durationMinutes) || durationMinutes < 15) {
-      throw new Error('Enter a valid estimated repair duration (at least 15 minutes).');
-    }
+    if (!Number.isFinite(durationMinutes) || durationMinutes < 15) throw new Error('Choose a valid estimated repair duration.');
     const end = new Date(start.getTime() + durationMinutes * 60000);
-    const durationLabel =
-      durationMinutes >= 60
-        ? `${durationMinutes / 60} hour${durationMinutes === 60 ? '' : 's'}`
-        : `${durationMinutes} minutes`;
-
+    const durLabel = durationMinutes >= 60 ? `${durationMinutes / 60} hour${durationMinutes === 60 ? '' : 's'}` : `${durationMinutes} minutes`;
     c.status = 'Schedule Proposed';
     c.nextUpdate = null;
     c.schedule = {
@@ -651,41 +557,22 @@ export function performComplaintAction(state, complaintId, action, data, role) {
       respondedAt: null,
     };
     const fmt = (v) =>
-      new Intl.DateTimeFormat('en-PH', {
-        month: 'short',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone: 'Asia/Manila',
-      }).format(v);
+      new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }).format(v);
     c.history.push(
-      makeEvent(
-        'Schedule proposed — awaiting tenant availability',
-        `Proposed window: ${fmt(start)} – ${fmt(end)} (Est. ${durationLabel}). ${c.schedule.note}`,
-        actor,
-        at,
-        'tenant'
-      )
+      makeEvent('Schedule proposed — awaiting tenant availability', `Proposed window: ${fmt(start)} – ${fmt(end)} (Est. ${durLabel}). ${c.schedule.note}`, actor, at, 'tenant')
     );
     return;
   }
 
   if (action === 'next_update' && !['Resolved', 'Closed'].includes(c.status)) {
     const nextAt = new Date(data.nextUpdate);
-    if (!Number.isFinite(nextAt.getTime()) || !msg) {
-      throw new Error('Provide a future update time and explain what is pending.');
-    }
+    if (!Number.isFinite(nextAt.getTime()) || !msg) throw new Error('Provide a future update time and explain what is pending.');
     c.nextUpdate = nextAt.toISOString();
     c.schedule = null;
     c.status = data.hold === 'yes' ? 'On hold' : 'Acknowledged';
-    const fmt = new Intl.DateTimeFormat('en-PH', {
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-      timeZone: 'Asia/Manila',
-    }).format(nextAt);
-    c.history.push(makeEvent('Next update committed', `${msg} (Update by ${fmt}).`, actor, at, 'tenant'));
+    const fmt = (v) =>
+      new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }).format(v);
+    c.history.push(makeEvent('Next update committed', `${msg} (Update by ${fmt(nextAt)}).`, actor, at, 'tenant'));
     return;
   }
 
@@ -703,16 +590,9 @@ export function performComplaintAction(state, complaintId, action, data, role) {
     return;
   }
 
-  if (action === 'priority') {
-    c.category = data.category || c.category;
-    c.priority = data.priority || c.priority;
-    c.history.push(makeEvent('Assessment updated', `Category: ${c.category} · Priority: ${c.priority}`, actor, at, 'tenant'));
-    return;
-  }
-
   if (action === 'archive') {
     c.archived = true;
-    c.history.push(makeEvent('Archived', 'Moved to archive. Full history retained.', actor, at, 'tenant'));
+    c.history.push(makeEvent('Archived', 'Moved to archive. History retained.', actor, at, 'tenant'));
     return;
   }
 

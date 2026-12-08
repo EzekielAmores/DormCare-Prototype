@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DormCare — System Architecture & Interactive Scenarios</title>
+  <style>
+    :root {
+      --bg: #FAF7F3;
+      --surface: #FFFFFF;
+      --surface-alt: #F5EFE8;
+      --ink: #2D2520;
+      --ink-soft: #5B5047;
+      --muted: #7C7168;
+      --line: #E6DBD0;
+      --clay: #995336;
+      --clay-dark: #7A3E25;
+      --clay-light: #F6E6DC;
+      --sage: #2F6651;
+      --sage-light: #E6F2EC;
+      --amber: #8C5E1A;
+      --amber-light: #FBF1DB;
+      --blue: #2F5D75;
+      --blue-light: #E8F1F6;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    h1, h2, h3, h4 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+    p { margin: 0; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 36px 22px 72px; }
+    .hero {
+      background: linear-gradient(135deg, #2D2520 0%, #4A372D 100%);
+      color: #FAF7F3;
+      border-radius: 22px;
+      padding: 34px 36px;
+      margin-bottom: 26px;
+    }
+    .eyebrow {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+      color: #F4CBB5;
+      margin-bottom: 8px;
+    }
+    .hero h1 { font-size: 2rem; line-height: 1.18; }
+    .hero p { color: #E5D9CE; margin-top: 10px; max-width: 740px; font-size: 0.98rem; }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+    }
+    .tab-btn {
+      flex: 1;
+      min-width: 180px;
+      border: 0;
+      background: transparent;
+      color: var(--ink-soft);
+      font: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      padding: 11px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .tab-btn:hover { background: var(--surface-alt); }
+    .tab-btn.active { background: var(--clay); color: #fff; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 24px 26px;
+      margin-bottom: 18px;
+    }
+    .card h2 { font-size: 1.25rem; margin-bottom: 10px; }
+    .card h3 { font-size: 1.02rem; margin-bottom: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .pill.clay { background: var(--clay-light); color: var(--clay-dark); }
+    .pill.sage { background: var(--sage-light); color: var(--sage); }
+    .pill.blue { background: var(--blue-light); color: var(--blue); }
+    .pill.amber { background: var(--amber-light); color: var(--amber); }
+    .callout {
+      border-radius: 12px;
+      padding: 16px 18px;
+      background: var(--surface-alt);
+      border: 1px solid var(--line);
+      margin-top: 14px;
+      font-size: 0.92rem;
+    }
+    .callout.clay { background: var(--clay-light); border-color: #E5C5B5; }
+    .callout.sage { background: var(--sage-light); border-color: #C0DACB; }
+    .steps { list-style: none; padding: 0; margin: 16px 0 0; display: flex; flex-direction: column; gap: 14px; }
+    .step {
+      display: grid;
+      grid-template-columns: 38px 1fr;
+      gap: 14px;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #FFFEFC;
+    }
+    .step-num {
+      width: 38px; height: 38px;
+      border-radius: 50%;
+      background: var(--clay-light);
+      color: var(--clay-dark);
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      font-size: 0.95rem;
+    }
+    .step p { color: var(--ink-soft); font-size: 0.92rem; margin-top: 4px; }
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      background: var(--clay-light);
+      color: var(--clay-dark);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.85em;
+      font-weight: 700;
+    }
+    .poster {
+      border: 2px dashed var(--clay);
+      border-radius: 16px;
+      background: #FFFDFB;
+      padding: 22px;
+      display: grid;
+      grid-template-columns: 124px 1fr;
+      gap: 20px;
+      align-items: center;
+      margin-top: 16px;
+    }
+    .qr-box {
+      width: 124px; height: 124px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+      padding: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--bg); }
+    .footer-note { text-align: center; color: var(--muted); font-size: 0.82rem; margin-top: 28px; }
+    @media (max-width: 760px) {
+      .grid-2, .grid-3, .poster { grid-template-columns: 1fr; }
+      .hero { padding: 26px 22px; }
+      .hero h1 { font-size: 1.55rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">DormCare · Standalone Scenarios & Implementation Guide</div>
+      <h1>From Real-World Setup to Verified Repair</h1>
+      <p>This standalone file works offline with no server required. It documents how a developer deploys DormCare for a real boarding house, how roles connect without an extra Admin role, and walks through all three operational scenarios.</p>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="arch">Architecture & Roles</button>
+      <button class="tab-btn" data-tab="s1">Scenario 1 · Property Setup</button>
+      <button class="tab-btn" data-tab="s2">Scenario 2 · Tenant Join (QR/Code)</button>
+      <button class="tab-btn" data-tab="s3">Scenario 3 · Complaint & Availability</button>
+    </nav>
+
+    <!-- TAB 0: Architecture & Role Clarifications -->
+    <section id="arch" class="section active">
+      <div class="card">
+        <h2>1. How Owner, Caretaker & Tenant Connect</h2>
+        <p style="color:var(--ink-soft)">All three roles open the <strong>same single web URL</strong> (e.g., <span class="code">mabuhayhouse.dormcare.app</span> or local dorm Wi-Fi <span class="code">http://192.168.1.50:4180</span>) and use <strong>one unified Sign In screen</strong>. Based on the signed-in account's role, the backend automatically routes them to their authorized workspace and enforces permissions at the API level.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Role</th>
+              <th>How They First Connect</th>
+              <th>Workspace & Permissions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Owner</strong><br><span class="pill blue">Property Admin</span></td>
+              <td>Completes first-time Property Setup with the developer (sets boarding house name, room codes, shared areas, and Owner email/password).</td>
+              <td><strong>Read-Only</strong> monitoring dashboard (KPIs, overdue commitments, histories). Cannot edit/schedule tickets.</td>
+            </tr>
+            <tr>
+              <td><strong>Caretaker</strong><br><span class="pill clay">Operational Admin</span></td>
+              <td>Receives a one-time <strong>Caretaker Activation Code</strong> (<span class="code">CT-XXXX</span>) from the Owner, creates a password, and signs in.</td>
+              <td>Full operational write access: Tenants & Rooms, room invite codes, external report intake, repair scheduling, status updates, archive.</td>
+            </tr>
+            <tr>
+              <td><strong>Tenant</strong><br><span class="pill sage">Primary User</span></td>
+              <td>Scans printed QR / opens dorm URL → clicks <strong>Join with Room Code</strong> → enters Caretaker's one-time code (<span class="code">DC-204-XXXX</span>) + email & password.</td>
+              <td>Private access to own complaints only: submit report, acknowledge proposed repair availability, message caretaker, verify/reopen repairs.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <span class="pill clay">Clarification</span>
+          <h3>Is a separate "Admin" role needed?</h3>
+          <p style="color:var(--ink-soft);margin-top:6px"><strong>No.</strong> For a single boarding house, adding a 4th Admin role creates unnecessary complexity. Administrative duties naturally split between the <strong>Owner</strong> (initial property setup & designating the Caretaker) and the <strong>Caretaker</strong> (daily operational admin for rooms, tenant onboarding, and complaints).</p>
+        </div>
+        <div class="card">
+          <span class="pill sage">Clarification</span>
+          <h3>Why do Tenants need an account & login?</h3>
+          <p style="color:var(--ink-soft);margin-top:6px">A lightweight account (linked once via Room Invite Code) protects <strong>room privacy</strong> (students only see their own tickets/photos), keeps history intact if they switch phones or clear cache, and ensures only the real resident can <strong>Acknowledge Availability</strong> or <strong>Confirm & Close</strong> a repair.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. Deploying Locally vs. Online for a Real Dormitory</h2>
+        <div class="grid-2" style="margin-top:12px">
+          <div class="callout sage" style="margin-top:0">
+            <h3>Online Deployment (Recommended)</h3>
+            <p style="margin-top:6px">Host DormCare on a single web URL (e.g., Render/Railway + PostgreSQL). Tenants can check repair schedules and acknowledge availability from campus on mobile data, and the Owner can monitor remotely.</p>
+          </div>
+          <div class="callout" style="margin-top:0">
+            <h3>Local Dorm Wi-Fi Deployment</h3>
+            <p style="margin-top:6px">Run the server on the caretaker's PC or a Raspberry Pi connected to the dorm router (e.g., <span class="code">http://192.168.1.50:4180</span>). Zero hosting cost, but accessible only while connected to dorm Wi-Fi.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 1: Scenario 1 -->
+    <section id="s1" class="section">
+      <div class="card">
+        <span class="pill blue">Scenario 1 · Initial Deployment & Handoff</span>
+        <h2>Developer + Owner Set Up the Boarding House → Caretaker Activates</h2>
+        <p style="color:var(--ink-soft)">Who sets it up? The <strong>Developer</strong> installs/deploys DormCare, then sits with the <strong>Property Owner</strong> for a 5-minute first-run setup. Once the Owner designates the <strong>Caretaker</strong>, daily operations hand off cleanly.</p>
+
+        <ol class="steps">
+          <li class="step">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Developer Deploys DormCare (Online or Local LAN)</h3>
+              <p>Developer launches the fresh instance. Because no property exists yet, opening the URL automatically shows the <strong>First-Time Property Setup</strong> screen.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Owner Enters Boarding House Details & Room Codes</h3>
+              <p>Owner (<em>Elena Villanueva</em>) enters <strong>Mabuhay House</strong>, address (<em>Tibanga, Iligan City</em>), the exact physical room codes used in the dorm (<span class="code">101, 102, 108, 204, 302</span>), and shared areas (<span class="code">Shared kitchen, Shared hallway, Shared laundry area</span>).</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">3</div>
+            <div>
+              <h3>Owner Designates the Caretaker</h3>
+              <p>Owner enters Caretaker <em>Jo Santos</em>'s name and email and saves. DormCare locks first-time setup and generates a one-time <strong>Caretaker Activation Code</strong> (e.g., <span class="code">CT-MAB7</span>).</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">4</div>
+            <div>
+              <h3>Caretaker Activates Workspace</h3>
+              <p><em>Jo Santos</em> opens DormCare on their phone or desktop, clicks <strong>Activate Caretaker Invite</strong>, enters <span class="code">CT-MAB7</span> + a personal password, and lands in the live <strong>Caretaker Dashboard</strong>.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">5</div>
+            <div>
+              <h3>Owner Transitions to Read-Only Monitoring</h3>
+              <p>Whenever <em>Elena</em> signs in with her Owner credentials, DormCare routes her to the <strong>Read-Only Property Overview</strong>—giving full visibility without interfering in routine maintenance processing.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- TAB 2: Scenario 2 -->
+    <section id="s2" class="section">
+      <div class="card">
+        <span class="pill amber">Scenario 2 · Tenant Onboarding</span>
+        <h2>Caretaker Prints Room QR / Code → New or Existing Tenant Connects</h2>
+        <p style="color:var(--ink-soft)">Whether a student is a brand-new boarder or an existing tenant adopting DormCare for the first time, connecting takes under 30 seconds on their phone browser—no app store download required.</p>
+
+        <div class="poster">
+          <div class="qr-box">
+            <svg viewBox="0 0 100 100" width="100%" height="100%" aria-label="Illustrative QR Code">
+              <rect width="100" height="100" fill="#fff"/>
+              <rect x="6" y="6" width="26" height="26" fill="none" stroke="#2D2520" stroke-width="5"/>
+              <rect x="13" y="13" width="12" height="12" fill="#2D2520"/>
+              <rect x="68" y="6" width="26" height="26" fill="none" stroke="#2D2520" stroke-width="5"/>
+              <rect x="75" y="13" width="12" height="12" fill="#2D2520"/>
+              <rect x="6" y="68" width="26" height="26" fill="none" stroke="#2D2520" stroke-width="5"/>
+              <rect x="13" y="75" width="12" height="12" fill="#2D2520"/>
+              <rect x="42" y="10" width="8" height="8" fill="#995336"/>
+              <rect x="52" y="22" width="8" height="8" fill="#2D2520"/>
+              <rect x="42" y="42" width="16" height="16" fill="#995336"/>
+              <rect x="14" y="44" width="10" height="10" fill="#2D2520"/>
+              <rect x="68" y="44" width="10" height="10" fill="#2D2520"/>
+              <rect x="82" y="54" width="10" height="10" fill="#2D2520"/>
+              <rect x="44" y="68" width="10" height="10" fill="#2D2520"/>
+              <rect x="64" y="72" width="12" height="12" fill="#2D2520"/>
+              <rect x="80" y="80" width="12" height="12" fill="#995336"/>
+            </svg>
+          </div>
+          <div>
+            <span class="pill clay">Printed DormCare Room Slip (Example)</span>
+            <h3>Mabuhay House — Maintenance Portal</h3>
+            <p style="font-size:0.9rem;color:var(--ink-soft);margin-top:4px">
+              Scan this QR code or visit <span class="code">mabuhayhouse.dormcare.app</span><br>
+              Tap <strong>Join with Room Code</strong> and enter your personal room code: <span class="code">DC-204-X8K2</span>
+            </p>
+          </div>
+        </div>
+
+        <ol class="steps">
+          <li class="step">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Caretaker Adds Resident in Tenants & Rooms</h3>
+              <p>Caretaker <em>Jo</em> opens <strong>Tenants & Rooms</strong>, adds <strong>Alex Reyes → Room 204</strong>, and DormCare generates the one-time invite code <span class="code">DC-204-X8K2</span> (and optional QR slip).</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Tenant Scans Printed QR or Opens URL</h3>
+              <p><em>Alex</em> scans the QR posted on the dorm bulletin board (or on their Room 204 welcome slip) using their phone camera, opening DormCare directly in Chrome/Safari.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">3</div>
+            <div>
+              <h3>One-Time Registration via Room Code</h3>
+              <p><em>Alex</em> taps <strong>Join with Room Code</strong>, enters <span class="code">DC-204-X8K2</span> (pre-filled if using a room-specific QR), enters their email & password, and taps <strong>Connect to Room & Sign In</strong>.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">4</div>
+            <div>
+              <h3>Instant Room Binding & Future Auto-Login</h3>
+              <p>Alex's account is permanently bound to <strong>Mabuhay House · Room 204</strong>. On future visits, Alex stays signed in (or logs in with email/password). If Alex moves out later, Jo removes the Room 204 association once active tickets close.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- TAB 3: Scenario 3 -->
+    <section id="s3" class="section">
+      <div class="card">
+        <span class="pill sage">Scenario 3 · Updated Complaint Lifecycle</span>
+        <h2>Tenant Report → Caretaker Assessment → Tenant Availability Acknowledgment → Verified Closure</h2>
+        <p style="color:var(--ink-soft)">Notice the updated workflow: tenants do <strong>not</strong> guess repair availability upfront. Instead, the caretaker assesses <strong>when</strong> and <strong>how long</strong> the repair will take, then relays the schedule for the tenant to acknowledge availability.</p>
+
+        <ol class="steps">
+          <li class="step">
+            <div class="step-num">1</div>
+            <div>
+              <h3>Tenant Submits Complaint <span class="pill clay" style="margin:0 0 0 6px">Submitted</span></h3>
+              <p><em>Alex (Room 204)</em> taps <strong>Report Maintenance</strong>, selects <strong>Plumbing · Room 204</strong>, writes <em>"Leaking bathroom faucet"</em>, attaches a photo (no availability field required), and submits. DormCare issues automatic receipt <span class="code">DC-2026-001</span>.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">2</div>
+            <div>
+              <h3>Caretaker Reviews & Acknowledges <span class="pill blue" style="margin:0 0 0 6px">Acknowledged</span></h3>
+              <p><em>Jo (Caretaker)</em> opens <span class="code">DC-2026-001</span> in the Complaint Inbox, checks category/priority, and clicks <strong>Acknowledge & Notify Tenant</strong>.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">3</div>
+            <div>
+              <h3>Caretaker Assesses Timing & Duration <span class="pill amber" style="margin:0 0 0 6px">Schedule Proposed</span></h3>
+              <p>After checking with the plumber outside DormCare, <em>Jo</em> clicks <strong>Assess & Propose Repair Schedule</strong>, sets <strong>Dec 9, 2:00 PM · Estimated Duration: 2 hours</strong> + note (<em>"Please confirm if you are available and keep the sink area clear"</em>), and sends it to Alex.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">4</div>
+            <div>
+              <h3>Tenant Acknowledges Availability <span class="pill clay" style="margin:0 0 0 6px">Scheduled</span></h3>
+              <p><em>Alex</em> opens the notification, reviews the proposed date, window, and 2-hour duration, and taps <strong>Acknowledge Availability</strong> (or taps <strong>Request Different Time</strong> if they have a class conflict). Caretaker is immediately notified that the visit is confirmed.</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">5</div>
+            <div>
+              <h3>Caretaker Records Work & Completion <span class="pill sage" style="margin:0 0 0 6px">In Progress → Resolved</span></h3>
+              <p>When the plumber arrives, <em>Jo</em> clicks <strong>Mark Repair In Progress</strong>. After completion, <em>Jo</em> logs <em>"Replaced faucet washer; tested fully closed with no leak"</em> and clicks <strong>Mark Resolved</strong> (explicitly awaiting tenant check).</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">6</div>
+            <div>
+              <h3>Tenant Verifies Fix <span class="pill sage" style="margin:0 0 0 6px">Closed</span></h3>
+              <p><em>Alex</em> tests the faucet and clicks <strong>Yes, Issue Fixed (Close)</strong>. (If it still leaked, Alex would click <strong>Concern Persists</strong> to reopen <span class="code">DC-2026-001</span> back to <em>Acknowledged</em> with full history preserved.)</p>
+            </div>
+          </li>
+          <li class="step">
+            <div class="step-num">7</div>
+            <div>
+              <h3>Owner Monitors Read-Only Dashboard</h3>
+              <p><em>Elena (Owner)</em> signs in to her read-only <strong>Property Overview</strong> to review total complaints, overdue commitments, plumbing recurrence trends, and the complete timestamped audit trail of <span class="code">DC-2026-001</span>.</p>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <p class="footer-note">DormCare · ISY130 Customer Relationship Management · Standalone Scenarios Reference</p>
+  </div>
+
+  <script>
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab).classList.add('active');
+      });
+    });
+  </script>
+</body>
+</html>
