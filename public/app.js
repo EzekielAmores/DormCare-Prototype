@@ -215,7 +215,6 @@ function renderDevFloat() {
               <div class="dev-links">
                 <button type="button" data-dev-action="logout">Sign Out → Login Screen</button>
                 <button type="button" data-dev-preset="fresh">Reset: Fresh Dorm (admin / admin)</button>
-                <button type="button" data-dev-preset="connect">Reset: Room 204 Unoccupied</button>
                 <button type="button" data-dev-preset="live">Reset: Live Seeded Mabuhay House</button>
               </div>
               <div class="dev-creds">
@@ -1406,7 +1405,6 @@ function renderShell(route, mainHtml) {
           </div>
           <div class="top-controls">
             <span style="font-size:0.82rem;color:var(--muted)">Signed in as <strong>${esc(session.email)}</strong></span>
-            <button class="btn sm" data-action="sign-out">${ICONS.logout} Sign Out</button>
           </div>
         </header>
         <main id="main" class="content">${mainHtml}</main>
