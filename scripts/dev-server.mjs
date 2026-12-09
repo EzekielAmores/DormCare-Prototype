@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = path.join(root, 'public');
 const dataDir = path.join(root, 'data');
 const dbFile = path.join(dataDir, 'db.json');
@@ -32,7 +32,6 @@ async function ensureDataDir() {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${port}`);
 
-  // Lightweight state persistence API for multi-tab / full-stack preview
   if (url.pathname === '/api/state') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
@@ -41,18 +40,15 @@ const server = http.createServer(async (req, res) => {
         const raw = await fs.readFile(dbFile, 'utf8');
         res.writeHead(200).end(raw);
       } catch (err) {
-        if (err.code === 'ENOENT') {
-          res.writeHead(200).end('null');
-        } else {
-          res.writeHead(500).end(JSON.stringify({ error: 'Failed to read state.' }));
-        }
+        if (err.code === 'ENOENT') res.writeHead(200).end('null');
+        else res.writeHead(500).end(JSON.stringify({ error: 'Failed to read state.' }));
       }
       return;
     }
     if (req.method === 'PUT') {
       try {
         const body = await readBody(req);
-        JSON.parse(body); // validate JSON
+        JSON.parse(body);
         await ensureDataDir();
         await fs.writeFile(dbFile, body, 'utf8');
         res.writeHead(200).end(JSON.stringify({ ok: true }));
@@ -91,5 +87,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(port, '127.0.0.1', () => {
-  console.log(`DormCare High-Fidelity Prototype running at http://127.0.0.1:${port}`);
+  console.log(`DormCare Prototype running at http://127.0.0.1:${port}`);
 });

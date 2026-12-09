@@ -4,6 +4,6 @@
   "description": "DormCare high-fidelity interactive prototype for Owner, Caretaker, and Tenant workflows (ISY130)",
   "type": "module",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node scripts/dev-server.mjs"
   }
 }
