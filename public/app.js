@@ -2,12 +2,12 @@ import {
   STAGES,
   CATEGORIES,
   DURATION_OPTIONS,
-  SAMPLE_FAUCET_SVG,
   createPresetState,
   loadState,
   saveState,
   loadSession,
   saveSession,
+  findRoomByCode,
   authenticateUser,
   getOccupiedRooms,
   getSessionRoom,
@@ -236,12 +236,20 @@ function renderDevFloat() {
   `;
 }
 
-// --- Official Authentication Portal (NO public Property Setup link!) ---
+// --- Official Authentication Portal (Smart QR Login / Sign-Up Routing) ---
 
 function viewAuthPortal(page, query) {
-  const isJoin = page === 'join';
-  const prefillCode = query.get('code') || '';
+  const isJoinTab = page === 'join';
+  const rawCode = (query.get('code') || '').trim();
   const configured = state.property.configured;
+  const matchedRoom = configured && rawCode ? findRoomByCode(state, rawCode) : null;
+
+  // Smart QR / Room Code condition:
+  // - If code matches an ALREADY REGISTERED room -> show Sign In with room code pre-filled, asking for password
+  // - If code matches an UNOCCUPIED room -> show New Tenant Sign Up (Full Name, Email, Password, Retype Password)
+  const isRegisteredRoomQr = Boolean(isJoinTab && matchedRoom && matchedRoom.tenant);
+  const isNewRoomQr = Boolean(isJoinTab && matchedRoom && !matchedRoom.tenant);
+  const showSignIn = !configured || !isJoinTab || isRegisteredRoomQr;
 
   return `
     <div class="auth-portal">
@@ -257,64 +265,82 @@ function viewAuthPortal(page, query) {
         ${
           configured
             ? `<div class="auth-tabs" role="tablist">
-                <button type="button" class="${!isJoin ? 'active' : ''}" data-go="#/login">Sign In</button>
-                <button type="button" class="${isJoin ? 'active' : ''}" data-go="#/join">Join with Room Code</button>
+                <button type="button" class="${showSignIn ? 'active' : ''}" data-go="#/login">Sign In</button>
+                <button type="button" class="${!showSignIn ? 'active' : ''}" data-go="#/join">Use Room Code</button>
               </div>`
             : `<div class="callout amber" style="margin:18px 0;padding:12px 14px">
-                <p style="font-size:0.82rem"><strong>First-time installation:</strong> Sign in with the default setup account (<code>admin</code> / <code>admin</code>) to configure your boarding house and create the official Owner/Admin account.</p>
+                <p style="font-size:0.82rem"><strong>Initial setup required:</strong> Sign in with your default setup credentials to configure this boarding house and create the official Owner account.</p>
               </div>`
         }
 
         ${
-          !isJoin || !configured
-            ? `<form data-form="login">
+          showSignIn
+            ? `${
+                isRegisteredRoomQr
+                  ? `<div class="callout sage" style="padding:12px 14px;margin-bottom:16px">
+                      <p style="font-size:0.84rem"><strong>Room ${esc(matchedRoom.code)} is already registered.</strong> Enter your password below to sign in.</p>
+                    </div>`
+                  : ''
+              }
+              <form data-form="login">
                 <div class="field">
-                  <label for="login-email">${configured ? 'Email address' : 'Username or Email'}</label>
-                  <input class="input" id="login-email" name="email" type="text" placeholder="${configured ? 'you@dorm.ph' : 'admin'}" required>
+                  <label for="login-email">${configured ? 'Email or Access Code' : 'Username'}</label>
+                  <input class="input" id="login-email" name="email" type="text" value="${isRegisteredRoomQr ? esc(matchedRoom.inviteCode) : ''}" placeholder="${configured ? 'Enter email, room code, or caretaker code' : 'Enter setup username'}" required>
                 </div>
                 <div class="field">
                   <label for="login-pass">Password</label>
-                  <input class="input" id="login-pass" name="password" type="password" placeholder="Enter your password" required>
+                  <input class="input" id="login-pass" name="password" type="password" placeholder="Enter your password" required ${isRegisteredRoomQr ? 'autofocus' : ''}>
                 </div>
                 <button class="btn primary" type="submit" style="width:100%">Sign In</button>
                 ${
                   configured
                     ? `<p style="font-size:0.78rem;color:var(--muted);margin-top:14px;text-align:center">
-                        Sign in as <strong>Tenant</strong>, <strong>Caretaker</strong>, or <strong>Owner</strong> — DormCare routes you automatically.
+                        Tenants may sign in using their <strong>email</strong> or <strong>room code</strong>. Caretakers may sign in using their <strong>email</strong> or <strong>caretaker code</strong>.
                       </p>
                       <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:0.8rem">
-                        <a href="#/activate-caretaker" style="color:var(--clay);font-weight:600;text-decoration:none">Have a Caretaker Invite Code? Activate here</a>
+                        <a href="#/activate-caretaker" style="color:var(--clay);font-weight:600;text-decoration:none">Activate Caretaker Account</a>
                       </div>`
                     : ''
                 }
               </form>`
-            : `<form data-form="tenant-join">
-                <div class="callout" style="padding:12px 14px;margin-bottom:16px">
-                  <p style="font-size:0.82rem"><strong>Joining your room?</strong> Scan your room's QR slip or enter the Room Invite Code below to register your resident account.</p>
+            : isNewRoomQr
+            ? `<form data-form="tenant-join">
+                <div class="callout blue" style="padding:12px 14px;margin-bottom:16px">
+                  <p style="font-size:0.84rem"><strong>New tenant for Room ${esc(matchedRoom.code)}:</strong> Complete your registration below to connect your account.</p>
                 </div>
                 <div class="field">
-                  <label for="join-code">Room Invite Code *</label>
-                  <input class="input" id="join-code" name="inviteCode" value="${esc(prefillCode)}" placeholder="e.g. DC-204-X8K2" required>
+                  <label for="join-code">Room Code *</label>
+                  <input class="input" id="join-code" name="inviteCode" value="${esc(matchedRoom.inviteCode)}" readonly required>
                 </div>
                 <div class="field">
-                  <label for="join-name">Your Full Name *</label>
-                  <input class="input" id="join-name" name="name" placeholder="e.g. Alex Reyes" required>
+                  <label for="join-name">Full Name *</label>
+                  <input class="input" id="join-name" name="name" placeholder="Enter your full name" required>
                 </div>
                 <div class="field">
-                  <label for="join-email">Your Email Address *</label>
-                  <input class="input" id="join-email" name="email" type="email" placeholder="alex@student.msuiit.edu.ph" required>
+                  <label for="join-email">Email Address *</label>
+                  <input class="input" id="join-email" name="email" type="email" placeholder="Enter your email address" required>
                 </div>
                 <div class="form-grid">
                   <div class="field">
                     <label for="join-pass">Password *</label>
-                    <input class="input" id="join-pass" name="password" type="password" placeholder="Min. 4 chars" required minlength="4">
+                    <input class="input" id="join-pass" name="password" type="password" placeholder="Create password" required minlength="4">
                   </div>
                   <div class="field">
                     <label for="join-pass2">Retype Password *</label>
                     <input class="input" id="join-pass2" name="confirmPassword" type="password" placeholder="Retype password" required minlength="4">
                   </div>
                 </div>
-                <button class="btn primary" type="submit" style="width:100%">Create Account & Connect to Room</button>
+                <button class="btn primary" type="submit" style="width:100%">Create Account & Connect to Room ${esc(matchedRoom.code)}</button>
+              </form>`
+            : `<form data-form="check-room-code">
+                <div class="callout" style="padding:12px 14px;margin-bottom:16px">
+                  <p style="font-size:0.83rem">Scan your room's QR slip or enter your <strong>Room Code</strong> below. New tenants will be prompted to register; registered tenants will be directed to sign in.</p>
+                </div>
+                <div class="field">
+                  <label for="lookup-code">Room Code *</label>
+                  <input class="input" id="lookup-code" name="code" value="${esc(rawCode)}" placeholder="Enter your room code" required>
+                </div>
+                <button class="btn primary" type="submit" style="width:100%">Continue</button>
               </form>`
         }
       </div>
@@ -329,16 +355,16 @@ function viewActivateCaretaker(query) {
       <div class="auth-card">
         <div class="eyebrow">Caretaker Activation</div>
         <h2 style="font-size:1.35rem;margin-top:4px">Activate Caretaker Account</h2>
-        <p style="font-size:0.86rem;color:var(--muted);margin:6px 0 18px">Enter the activation code given by the Owner to set your password and access the Caretaker workspace.</p>
+        <p style="font-size:0.86rem;color:var(--muted);margin:6px 0 18px">Enter the activation code provided by the Owner to set your password and access the Caretaker workspace.</p>
         <form data-form="activate-caretaker">
           <div class="field">
             <label for="act-code">Caretaker Activation Code *</label>
-            <input class="input" id="act-code" name="inviteCode" value="${esc(prefillCode)}" placeholder="e.g. CT-XXXX" required>
+            <input class="input" id="act-code" name="inviteCode" value="${esc(prefillCode)}" placeholder="Enter caretaker activation code" required>
           </div>
           <div class="form-grid">
             <div class="field">
               <label for="act-pass">Password *</label>
-              <input class="input" id="act-pass" name="password" type="password" placeholder="Min. 4 chars" required minlength="4">
+              <input class="input" id="act-pass" name="password" type="password" placeholder="Create password" required minlength="4">
             </div>
             <div class="field">
               <label for="act-pass2">Retype Password *</label>
@@ -384,7 +410,7 @@ function renderRoomsListWidget() {
         }
       </ul>
       <form class="inline-add" data-form="add-room">
-        <input class="input" name="code" placeholder="Add room code (e.g. 205 or A-1)" required>
+        <input class="input" name="code" placeholder="Enter room number or code" required>
         <button class="btn primary" type="submit">${ICONS.plus} Add Room</button>
       </form>
     </div>
@@ -414,7 +440,7 @@ function renderSharedAreasListWidget() {
         }
       </ul>
       <form class="inline-add" data-form="add-area">
-        <input class="input" name="name" placeholder="Add shared area (e.g. Rooftop laundry)" required>
+        <input class="input" name="name" placeholder="Enter shared area name" required>
         <button class="btn primary" type="submit">${ICONS.plus} Add Area</button>
       </form>
     </div>
@@ -445,38 +471,38 @@ function viewInitialSetup() {
         <div class="form-grid">
           <div class="field">
             <label for="setup-prop-name">Boarding house name *</label>
-            <input class="input" id="setup-prop-name" name="propertyName" value="${esc(state.property.name || 'Mabuhay House')}" required>
+            <input class="input" id="setup-prop-name" name="propertyName" value="${esc(state.property.name || '')}" placeholder="Enter boarding house name" required>
           </div>
           <div class="field">
             <label for="setup-prop-addr">Address *</label>
-            <input class="input" id="setup-prop-addr" name="address" value="${esc(state.property.address || 'Tibanga, Iligan City')}" required>
+            <input class="input" id="setup-prop-addr" name="address" value="${esc(state.property.address || '')}" placeholder="Enter boarding house address" required>
           </div>
         </div>
 
         <h2 style="margin:20px 0 12px">2. Official Owner / Admin Account</h2>
         <div class="callout clay" style="margin-bottom:16px">
-          <h3>Important Security Warning</h3>
-          <p>This account will <strong>permanently replace</strong> the default <code>admin / admin</code> login and serve as the official <strong>Owner / Property Admin</strong> account for this boarding house. Please double-check your email and password before confirming.</p>
+          <h3>Warning</h3>
+          <p>This account will <strong>permanently replace</strong> the default setup login and serve as the official <strong>Owner / Property Admin</strong> account for this boarding house. Please verify your email and password before confirming.</p>
         </div>
 
         <div class="form-grid">
           <div class="field">
             <label for="setup-owner-name">Owner full name *</label>
-            <input class="input" id="setup-owner-name" name="ownerName" placeholder="e.g. Elena Villanueva" required>
+            <input class="input" id="setup-owner-name" name="ownerName" placeholder="Enter full name" required>
           </div>
           <div class="field">
             <label for="setup-owner-email">Owner login email *</label>
-            <input class="input" id="setup-owner-email" name="ownerEmail" type="email" placeholder="owner@dorm.ph" required>
+            <input class="input" id="setup-owner-email" name="ownerEmail" type="email" placeholder="Enter login email" required>
           </div>
         </div>
         <div class="form-grid">
           <div class="field">
             <label for="setup-owner-pass">Password *</label>
-            <input class="input" id="setup-owner-pass" name="ownerPassword" type="password" placeholder="Min. 4 characters" required minlength="4">
+            <input class="input" id="setup-owner-pass" name="ownerPassword" type="password" placeholder="Create password" required minlength="4">
           </div>
           <div class="field">
             <label for="setup-owner-pass2">Retype Password *</label>
-            <input class="input" id="setup-owner-pass2" name="confirmPassword" type="password" placeholder="Retype exact password" required minlength="4">
+            <input class="input" id="setup-owner-pass2" name="confirmPassword" type="password" placeholder="Retype password" required minlength="4">
           </div>
         </div>
 
@@ -497,11 +523,10 @@ function viewOwnerOverview() {
   return `
     <div class="page-head">
       <div>
-        <div class="eyebrow">Owner Monitoring · Strictly Read-Only Statistics</div>
+        <div class="eyebrow">Owner Overview</div>
         <h1>Property Maintenance Overview</h1>
         <p>${esc(state.property.name)} · ${esc(state.property.address)} · Caretaker: <strong>${esc(state.caretaker.name || 'Not designated yet')}</strong></p>
       </div>
-      <span class="badge gray" style="padding:7px 14px;font-size:0.8rem">${ICONS.shield} READ ONLY STATS</span>
     </div>
 
     ${
@@ -583,7 +608,7 @@ function viewOwnerConfig() {
                 <strong>${esc(state.caretaker.name)}</strong> (${esc(state.caretaker.email)})<br>
                 <span style="font-size:0.82rem">${
                   state.caretaker.activated
-                    ? 'Status: Activated & Active'
+                    ? `Status: Active · Sign-in Code: <span class="code-pill">${esc(state.caretaker.inviteCode)}</span> <button type="button" class="btn sm" style="margin-left:6px" data-copy="${esc(state.caretaker.inviteCode)}">Copy</button>`
                     : `Pending activation · Code: <span class="code-pill">${esc(state.caretaker.inviteCode)}</span> <button type="button" class="btn sm" style="margin-left:6px" data-copy="${esc(state.caretaker.inviteCode)}">Copy</button>`
                 }</span>
               </div>`
@@ -591,11 +616,11 @@ function viewOwnerConfig() {
         }
         <div class="field">
           <label>Caretaker Full Name *</label>
-          <input class="input" name="caretakerName" value="${esc(state.caretaker.name || '')}" placeholder="e.g. Jo Santos" required>
+          <input class="input" name="caretakerName" value="${esc(state.caretaker.name || '')}" placeholder="Enter caretaker full name" required>
         </div>
         <div class="field">
           <label>Caretaker Login Email *</label>
-          <input class="input" name="caretakerEmail" type="email" value="${esc(state.caretaker.email || '')}" placeholder="caretaker@dorm.ph" required>
+          <input class="input" name="caretakerEmail" type="email" value="${esc(state.caretaker.email || '')}" placeholder="Enter caretaker login email" required>
         </div>
         <button class="btn primary" type="submit">${state.caretaker.name ? 'Update Caretaker & Generate New Code' : 'Designate Caretaker & Generate Code'}</button>
       </form>
@@ -894,25 +919,22 @@ function viewNewComplaint(role) {
 
         <div class="field">
           <label for="c-title">Issue Summary *</label>
-          <input class="input" id="c-title" name="title" placeholder="e.g. Leaking bathroom faucet" required minlength="5" maxlength="100">
+          <input class="input" id="c-title" name="title" placeholder="Brief summary of the maintenance issue" required minlength="5" maxlength="100">
         </div>
 
         <div class="field">
           <label for="c-desc">Description *</label>
-          <textarea class="input" id="c-desc" name="description" placeholder="Explain what is wrong and where it is located..." required minlength="10"></textarea>
+          <textarea class="input" id="c-desc" name="description" placeholder="Describe the issue, exact location, and any relevant details" required minlength="10"></textarea>
         </div>
 
         <div class="field">
           <label>Optional Photo Evidence</label>
           <div class="photo-box">
-            <img id="photo-preview" class="photo-thumb" src="${SAMPLE_FAUCET_SVG}" alt="Photo preview" style="display:none">
+            <img id="photo-preview" class="photo-thumb" src="" alt="Uploaded photo preview" style="display:none">
             <div style="flex:1;min-width:200px">
               <input type="hidden" id="photo-data" name="photo" value="">
               <input type="file" id="photo-file" accept="image/*" style="font-size:0.82rem;margin-bottom:8px;display:block">
-              <div class="btn-row">
-                <button type="button" class="btn sm" data-action="use-sample-photo">Attach sample faucet photo</button>
-                <button type="button" class="btn sm" data-action="clear-photo">Remove photo</button>
-              </div>
+              <button type="button" class="btn sm" id="clear-photo-btn" data-action="clear-photo" style="display:none">Remove photo</button>
             </div>
           </div>
         </div>
@@ -1039,7 +1061,7 @@ function renderCaretakerActionPanel(c, panel) {
           <div class="field"><label>Category</label><select class="input" name="category">${CATEGORIES.map((v) => `<option ${v === c.category ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
           <div class="field"><label>Priority</label><select class="input" name="priority">${['Low', 'Normal', 'High'].map((v) => `<option ${v === c.priority ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
         </div>
-        <div class="field"><label>Initial Response to Tenant</label><textarea class="input" name="message" required>Received. I will assess the repair timing and duration and send you a proposed schedule shortly.</textarea></div>
+        <div class="field"><label>Initial Response to Tenant</label><textarea class="input" name="message" placeholder="Confirm receipt and let the tenant know you are reviewing the repair plan" required></textarea></div>
         <div class="btn-row"><button class="btn primary" type="submit">Acknowledge & Notify Tenant</button><a class="btn" href="#/caretaker/complaint/${c.id}">Cancel</a></div>
       </form>
     `;
@@ -1050,10 +1072,10 @@ function renderCaretakerActionPanel(c, panel) {
         <h3 style="margin-bottom:6px">Assess Repair Timing & Duration</h3>
         <p style="font-size:0.84rem;color:var(--muted);margin-bottom:14px">Relay when the repair can happen and how long it will take so ${esc(c.tenant)} can acknowledge availability.</p>
         <div class="form-grid">
-          <div class="field"><label>Proposed Repair Start *</label><input class="input" name="start" type="datetime-local" value="2026-12-09T14:00" required></div>
+          <div class="field"><label>Proposed Repair Start *</label><input class="input" name="start" type="datetime-local" required></div>
           <div class="field"><label>Estimated Duration *</label><select class="input" name="durationMinutes">${DURATION_OPTIONS.map((o) => `<option value="${o.minutes}" ${o.minutes === 120 ? 'selected' : ''}>${o.label}</option>`).join('')}</select></div>
         </div>
-        <div class="field"><label>Message & Preparation Note *</label><textarea class="input" name="message" required>Technician can visit tomorrow for about 2 hours. Please confirm if you are available and keep the area clear.</textarea></div>
+        <div class="field"><label>Message & Preparation Note *</label><textarea class="input" name="message" placeholder="Share repair details, room preparation instructions, and request availability confirmation" required></textarea></div>
         <div class="btn-row"><button class="btn primary" type="submit">Send Schedule to Tenant</button><a class="btn" href="#/caretaker/complaint/${c.id}">Cancel</a></div>
       </form>
     `;
@@ -1062,8 +1084,8 @@ function renderCaretakerActionPanel(c, panel) {
     return `
       <form class="panel panel-pad" style="margin-bottom:18px;border-color:var(--amber)" data-form="ticket-action" data-kind="next_update" data-id="${c.id}">
         <h3 style="margin-bottom:10px">Set Next-Update Commitment</h3>
-        <div class="field"><label>Commit to Update By *</label><input class="input" name="nextUpdate" type="datetime-local" value="2026-12-08T16:00" required></div>
-        <div class="field"><label>What is pending? *</label><textarea class="input" name="message" required placeholder="Explain what is pending..."></textarea></div>
+        <div class="field"><label>Commit to Update By *</label><input class="input" name="nextUpdate" type="datetime-local" required></div>
+        <div class="field"><label>What is pending? *</label><textarea class="input" name="message" required placeholder="Explain what is pending and when you will follow up"></textarea></div>
         <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:0.86rem"><input type="checkbox" name="hold" value="yes"> Place status On hold</label>
         <div class="btn-row"><button class="btn primary" type="submit">Save Commitment</button><a class="btn" href="#/caretaker/complaint/${c.id}">Cancel</a></div>
       </form>
@@ -1074,7 +1096,7 @@ function renderCaretakerActionPanel(c, panel) {
       <form class="panel panel-pad" style="margin-bottom:18px;border-color:var(--sage)" data-form="ticket-action" data-kind="complete" data-id="${c.id}">
         <h3 style="margin-bottom:6px">Record Completed Repair Work</h3>
         <p style="font-size:0.84rem;color:var(--muted);margin-bottom:12px">Marking Resolved notifies ${esc(c.tenant)} to verify the fix before closing.</p>
-        <div class="field"><label>Completed Work Notes *</label><textarea class="input" name="message" required>Completed repair and tested the fixture. Please check and confirm.</textarea></div>
+        <div class="field"><label>Completed Work Notes *</label><textarea class="input" name="message" placeholder="Describe the repair work completed and what the tenant should check" required></textarea></div>
         <div class="btn-row"><button class="btn success" type="submit">Mark Resolved & Notify Tenant</button><a class="btn" href="#/caretaker/complaint/${c.id}">Cancel</a></div>
       </form>
     `;
@@ -1161,7 +1183,7 @@ function viewComplaintDetail(c, role, query) {
     tenantSubPanel = `
       <form class="panel panel-pad" style="margin-bottom:18px;border-color:var(--amber)" data-form="ticket-action" data-kind="request_reschedule" data-id="${c.id}">
         <h3 style="margin-bottom:8px">Request a Different Repair Time</h3>
-        <div class="field"><label>Explain your conflict or preferred window *</label><textarea class="input" name="message" required placeholder="e.g. I have class until 3:00 PM..."></textarea></div>
+        <div class="field"><label>Explain your conflict or preferred window *</label><textarea class="input" name="message" required placeholder="Describe your schedule conflict or preferred repair time"></textarea></div>
         <div class="btn-row"><button class="btn primary" type="submit">Send Reschedule Request</button><a class="btn" href="#/tenant/complaint/${c.id}">Cancel</a></div>
       </form>
     `;
@@ -1467,7 +1489,7 @@ function openQrModal(room) {
       <div class="btn-row no-print" style="margin-top:16px;justify-content:center">
         <button class="btn primary" type="button" id="print-qr-btn">Print QR Slip</button>
         <button class="btn" type="button" data-copy="${esc(room.inviteCode)}">Copy Code</button>
-        <button class="btn" type="button" id="test-qr-link-btn">Open Join Page (Test)</button>
+        <button class="btn" type="button" id="test-qr-link-btn">Open Room Link</button>
       </div>
     </div>
   `;
@@ -1521,7 +1543,7 @@ function openOwnerConfirmModal(data) {
     </div>
     <div class="dialog-body">
       <div class="callout clay">
-        <p><strong>Heed Warning:</strong> Confirming will <strong>permanently disable</strong> the default <code>admin / admin</code> login and set the account below as the official Owner / Property Admin for <strong>${esc(data.propertyName)}</strong>.</p>
+        <p><strong>Warning:</strong> Confirming will <strong>permanently disable</strong> the default setup login and set the account below as the official Owner / Property Admin for <strong>${esc(data.propertyName)}</strong>.</p>
       </div>
       <p style="font-size:0.9rem;margin-bottom:6px"><strong>Owner Name:</strong> ${esc(data.ownerName)}</p>
       <p style="font-size:0.9rem;margin-bottom:6px"><strong>Login Email:</strong> ${esc(data.ownerEmail)}</p>
@@ -1645,16 +1667,15 @@ document.addEventListener('click', async (e) => {
     toast('Signed out.');
     go('#/login');
     render();
-  } else if (action === 'use-sample-photo') {
-    document.getElementById('photo-data').value = SAMPLE_FAUCET_SVG;
-    const img = document.getElementById('photo-preview');
-    img.src = SAMPLE_FAUCET_SVG;
-    img.style.display = 'block';
-    toast('Sample faucet photo attached.');
   } else if (action === 'clear-photo') {
     document.getElementById('photo-data').value = '';
     const img = document.getElementById('photo-preview');
+    img.src = '';
     img.style.display = 'none';
+    const fileInput = document.getElementById('photo-file');
+    if (fileInput) fileInput.value = '';
+    const clearBtn = document.getElementById('clear-photo-btn');
+    if (clearBtn) clearBtn.style.display = 'none';
   } else if (action === 'rename-room') {
     const room = state.rooms.find((r) => r.id === id);
     if (room) {
@@ -1716,6 +1737,8 @@ document.addEventListener('change', (e) => {
       const img = document.getElementById('photo-preview');
       img.src = reader.result;
       img.style.display = 'block';
+      const clearBtn = document.getElementById('clear-photo-btn');
+      if (clearBtn) clearBtn.style.display = 'inline-flex';
     };
     reader.readAsDataURL(e.target.files[0]);
   }
@@ -1732,12 +1755,20 @@ document.addEventListener('submit', async (e) => {
     try {
       session = authenticateUser(state, data);
       saveSession(session);
-      toast(session.role === 'setup_admin' ? 'Signed in as default setup admin.' : `Welcome back, ${session.name}!`);
+      toast(session.role === 'setup_admin' ? 'Signed in as setup admin.' : `Welcome back, ${session.name}!`);
       go(roleHome(session.role));
       render();
     } catch (err) {
       toast(err.message);
     }
+  } else if (kind === 'check-room-code') {
+    const room = findRoomByCode(state, data.code);
+    if (!room) {
+      toast('Room code not found. Check your QR slip or contact your caretaker.');
+      return;
+    }
+    go(`#/join?code=${encodeURIComponent(room.inviteCode)}`);
+    render();
   } else if (kind === 'add-room') {
     const res = await mutate((s) => ownerAddRoom(s, data.code), `Room ${data.code} added with invite code.`);
     if (res.ok) render();

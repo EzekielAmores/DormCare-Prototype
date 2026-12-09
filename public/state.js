@@ -30,20 +30,6 @@ export const DURATION_OPTIONS = [
   { minutes: 240, label: 'Half day (4 hours)' },
 ];
 
-export const SAMPLE_FAUCET_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 260">
-    <rect width="420" height="260" fill="#F4EDE5"/>
-    <rect x="0" y="185" width="420" height="75" fill="#E6DACB"/>
-    <path d="M90 185 Q90 95 165 95 L235 95 Q275 95 275 130 L275 145" fill="none" stroke="#6E665F" stroke-width="24" stroke-linecap="round"/>
-    <rect x="65" y="168" width="52" height="18" rx="6" fill="#524B45"/>
-    <rect x="135" y="64" width="60" height="14" rx="7" fill="#524B45"/>
-    <circle cx="275" cy="176" r="10" fill="#3B82A6"/>
-    <path d="M275 156 L283 172 Q275 186 267 172 Z" fill="#3B82A6"/>
-    <ellipse cx="275" cy="214" rx="58" ry="12" fill="#9EC7DC" opacity="0.65"/>
-    <text x="20" y="34" font-family="Arial, sans-serif" font-size="14" font-weight="bold" fill="#7B3F26">Sample Evidence Photo · Room 204 Bathroom Faucet</text>
-  </svg>`
-)}`;
-
 function uid() {
   return crypto.randomUUID ? crypto.randomUUID() : 'id-' + Math.random().toString(36).slice(2, 10);
 }
@@ -124,7 +110,7 @@ function baseComplaints() {
       tenant,
       priority: num === '006' ? 'High' : 'Normal',
       status,
-      description: `Sample maintenance record for ${title.toLowerCase()} in ${location}.`,
+      description: `Reported maintenance issue: ${title.toLowerCase()} in ${location}.`,
       photo: null,
       channel: num === '007' ? 'In person' : 'DormCare',
       created,
@@ -312,35 +298,58 @@ export function saveSession(session) {
   }
 }
 
-// --- Authentication ---
+// --- Authentication (Email, Room Code, or Caretaker Code) ---
+
+export function findRoomByCode(state, code) {
+  const clean = (code || '').trim().toLowerCase();
+  if (!clean) return null;
+  return (
+    state.rooms.find(
+      (r) =>
+        r.inviteCode.toLowerCase() === clean ||
+        r.code.toLowerCase() === clean ||
+        `room ${r.code}`.toLowerCase() === clean
+    ) || null
+  );
+}
 
 export function authenticateUser(state, { email, password }) {
   const cleanId = (email || '').trim().toLowerCase();
   const cleanPass = password || '';
-  if (!cleanId || !cleanPass) throw new Error('Enter your username/email and password.');
+  if (!cleanId || !cleanPass) throw new Error('Enter your email or access code and password.');
 
   // Default setup account (only active before Owner completes initial setup)
   if (!state.property.configured && state.defaultAdmin?.active) {
     if (cleanId === state.defaultAdmin.username.toLowerCase() && cleanPass === state.defaultAdmin.password) {
       return { role: 'setup_admin', userId: 'default-admin', name: 'Default Setup Admin', email: 'admin' };
     }
-    throw new Error('This boarding house is not set up yet. Sign in with default admin / admin to configure it.');
+    throw new Error('This boarding house is not set up yet. Sign in with the default setup credentials to configure it.');
   }
 
+  // Owner login (email + password)
   if (state.owner.email.toLowerCase() === cleanId && state.owner.password === cleanPass) {
     return { role: 'owner', userId: 'owner', name: state.owner.name, email: state.owner.email };
   }
 
+  // Caretaker login (email OR caretaker code + password)
   if (
     state.caretaker.activated &&
-    state.caretaker.email.toLowerCase() === cleanId &&
+    (state.caretaker.email.toLowerCase() === cleanId ||
+      (state.caretaker.inviteCode && state.caretaker.inviteCode.toLowerCase() === cleanId)) &&
     state.caretaker.password === cleanPass
   ) {
     return { role: 'caretaker', userId: 'caretaker', name: state.caretaker.name, email: state.caretaker.email };
   }
 
+  // Tenant login (email OR room invite code OR room number + password)
   const room = state.rooms.find(
-    (r) => r.tenant && r.tenant.email.toLowerCase() === cleanId && r.tenant.password === cleanPass
+    (r) =>
+      r.tenant &&
+      (r.tenant.email.toLowerCase() === cleanId ||
+        r.inviteCode.toLowerCase() === cleanId ||
+        r.code.toLowerCase() === cleanId ||
+        `room ${r.code}`.toLowerCase() === cleanId) &&
+      r.tenant.password === cleanPass
   );
   if (room) {
     return {
@@ -353,7 +362,7 @@ export function authenticateUser(state, { email, password }) {
     };
   }
 
-  throw new Error('Invalid credentials. New tenants should use "Join with Room Code".');
+  throw new Error('Invalid credentials. New tenants should scan their room QR or use "Join with Room Code".');
 }
 
 export function getOccupiedRooms(state) {
@@ -412,7 +421,7 @@ export function ownerUpdatePropertyInfo(state, { propertyName, address }) {
 
 export function ownerAddRoom(state, code) {
   const clean = (code || '').trim().replace(/^Room\s+/i, '');
-  if (!clean) throw new Error('Enter a room code (e.g. 204 or A-1).');
+  if (!clean) throw new Error('Enter a room number or code.');
   if (state.rooms.some((r) => r.code.toLowerCase() === clean.toLowerCase())) {
     throw new Error(`Room ${clean} already exists.`);
   }
